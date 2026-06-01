@@ -1,16 +1,5 @@
 # Git Handling Guidelines
 
-## Branch Strategy
-
-- `main` is the protected trunk branch. Never commit directly to `main`.
-- All work happens on feature branches cut from `main`.
-- Branch naming convention: `<type>/<short-description>` in kebab-case.
-  - `feat/user-auth` — new feature
-  - `fix/sequence-number-race` — bug fix
-  - `chore/update-deps` — tooling or dependency updates
-  - `test/e2e-delivery-flow` — test-only changes
-  - `docs/readme-setup` — documentation only
-
 ## Commits
 
 - Write commits in the imperative mood: `Add JWT denylist check`, not `Added` or `Adding`.
