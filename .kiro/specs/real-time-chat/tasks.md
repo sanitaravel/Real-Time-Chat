@@ -25,14 +25,14 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Verify username uniqueness constraint and lower-case index behavior
     - _Requirements: 1.2_
 
-- [ ] 3. Implement User Service — AuthModule (JWT issuance and validation)
-  - [ ] 3.1 Implement `AuthModule` with JWT strategy, `JwtAuthGuard`, and startup `JWT_SECRET` validation
+- [x] 3. Implement User Service — AuthModule (JWT issuance and validation)
+  - [x] 3.1 Implement `AuthModule` with JWT strategy, `JwtAuthGuard`, and startup `JWT_SECRET` validation
     - Use `@nestjs/jwt` with HS256; read secret from `JWT_SECRET` env var
     - Fail startup with a descriptive log if `JWT_SECRET` is absent or empty (Req 2.4)
     - Implement a periodic health check that shuts down the service if `JWT_SECRET` becomes unavailable at runtime
     - Implement a Redis-backed token denylist (`denylist:{userId}` SET); check on every JWT validation
     - _Requirements: 2.3, 2.4, 2.5, 14.5_
-  - [ ]* 3.2 Write property test for JWT denylist enforcement (Property 9)
+  - [x] 3.2 Write property test for JWT denylist enforcement (Property 9)
     - **Property 9: JWT Denylist Enforcement After Account Deletion**
     - **Validates: Requirements 14.5**
     - For any User ID added to the denylist, every subsequent request with a matching JWT subject SHALL be rejected
