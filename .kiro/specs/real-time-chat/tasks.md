@@ -15,8 +15,8 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
   - Set up Jest/Vitest configuration at the root and per-service level with `fast-check` as a dependency
   - _Requirements: 10.1_
 
-- [ ] 2. Implement User Service — database layer
-  - [ ] 2.1 Create TypeORM entities and migrations for `users` and `reset_tokens` tables
+- [x] 2. Implement User Service — database layer
+  - [x] 2.1 Create TypeORM entities and migrations for `users` and `reset_tokens` tables
     - Implement `UserEntity` (id, username, email, passwordHash, bio, avatarUrl, createdAt) with the `users_username_lower_idx` unique index
     - Implement `ResetTokenEntity` (id, userId, tokenHash, expiresAt, used, createdAt) with the `reset_tokens_user_id_idx` index
     - Write TypeORM migrations for both tables
