@@ -103,7 +103,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Implement `ChatRoomEntity`, `RoomMembershipEntity`, `InvitationEntity`, `MessageEntity`, `RoomSequenceEntity`
     - Write migrations for all five tables including indexes (`messages_room_seq_idx`, `UNIQUE(room_id, sequence_number)`)
     - _Requirements: 4.1, 5.1, 5.5_
-  - [ ]* 8.2 Write unit tests for MessageEntity unique constraint on (room_id, sequence_number)
+  - [x] 8.2 Write unit tests for MessageEntity unique constraint on (room_id, sequence_number)
     - Verify the DB-level uniqueness constraint rejects duplicate sequence numbers for the same room
     - _Requirements: 5.5_
 
