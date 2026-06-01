@@ -21,7 +21,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Implement `ResetTokenEntity` (id, userId, tokenHash, expiresAt, used, createdAt) with the `reset_tokens_user_id_idx` index
     - Write TypeORM migrations for both tables
     - _Requirements: 1.1, 1.4, 13.1_
-  - [ ]* 2.2 Write unit tests for UserEntity and ResetTokenEntity field constraints
+  - [x] 2.2 Write unit tests for UserEntity and ResetTokenEntity field constraints
     - Verify username uniqueness constraint and lower-case index behavior
     - _Requirements: 1.2_
 

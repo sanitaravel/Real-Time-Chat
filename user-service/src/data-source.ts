@@ -15,7 +15,7 @@ import { ResetTokenEntity } from './password/entities/reset-token.entity';
  *   npx typeorm migration:run -d src/data-source.ts
  *   npx typeorm migration:revert -d src/data-source.ts
  */
-export const AppDataSource = new DataSource({
+const AppDataSource = new DataSource({
   type: 'postgres',
   url: process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@localhost:5432/user_service',
   entities: [UserEntity, ResetTokenEntity],
