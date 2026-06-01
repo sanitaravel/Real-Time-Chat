@@ -1,7 +1,9 @@
-// AI-generated: Root AppModule wiring TypeORM, ConfigModule with Joi validation, and AuthModule
+// AI-generated: Root AppModule wiring TypeORM, ConfigModule with Joi validation, AuthModule, and GraphQL
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { GraphQLModule } from '@nestjs/graphql';
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import * as Joi from 'joi';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -59,6 +61,21 @@ import { ResetTokenEntity } from './password/entities/reset-token.entity';
         // Never auto-sync — always use explicit migrations
         synchronize: false,
         logging: config.get<string>('NODE_ENV') !== 'test',
+      }),
+    }),
+
+    // GraphQL module — code-first schema generation via Apollo Server 5
+    GraphQLModule.forRoot<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      autoSchemaFile: true,
+      sortSchema: true,
+      playground: false,
+      introspection: true,
+      formatError: (error) => ({
+        message: error.message,
+        extensions: {
+          code: error.extensions?.['code'] ?? 'INTERNAL_SERVER_ERROR',
+        },
       }),
     }),
 

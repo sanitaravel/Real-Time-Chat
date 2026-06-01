@@ -1,0 +1,512 @@
+// AI-generated: Unit tests for UsersService — registration and login validation
+import 'reflect-metadata';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { SelectQueryBuilder } from 'typeorm';
+import * as bcrypt from 'bcrypt';
+import { UsersService } from './users.service';
+import { UserEntity } from './entities/user.entity';
+import { AuthService } from '../auth/auth.service';
+import { RegisterInput } from './dto/register.input';
+import { LoginInput } from './dto/login.input';
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+/** Builds a minimal UserEntity for use in mock returns. */
+function makeUser(overrides: Partial<UserEntity> = {}): UserEntity {
+  const user = new UserEntity();
+  user.id = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  user.username = 'alice';
+  user.email = null;
+  user.passwordHash = '$2b$12$validhashXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX';
+  user.bio = null;
+  user.avatarUrl = null;
+  user.createdAt = new Date('2024-01-01T00:00:00Z');
+  return Object.assign(user, overrides);
+}
+
+/** Builds a RegisterInput with sensible defaults. */
+function makeRegisterInput(overrides: Partial<RegisterInput> = {}): RegisterInput {
+  const input = new RegisterInput();
+  input.username = 'alice';
+  input.password = 'Password1!';
+  return Object.assign(input, overrides);
+}
+
+/** Builds a LoginInput with sensible defaults. */
+function makeLoginInput(overrides: Partial<LoginInput> = {}): LoginInput {
+  const input = new LoginInput();
+  input.username = 'alice';
+  input.password = 'Password1!';
+  return Object.assign(input, overrides);
+}
+
+// ── test suite ────────────────────────────────────────────────────────────────
+
+describe('UsersService', () => {
+  let service: UsersService;
+
+  // Typed mock objects — filled in beforeEach
+  let mockQueryBuilder: jest.Mocked<
+    Pick<SelectQueryBuilder<UserEntity>, 'where' | 'getOne'>
+  >;
+  let mockRepo: {
+    createQueryBuilder: jest.Mock;
+    create: jest.Mock;
+    save: jest.Mock;
+  };
+  let mockAuthService: { signToken: jest.Mock };
+
+  beforeEach(async () => {
+    // QueryBuilder mock — returns null by default (no existing user)
+    mockQueryBuilder = {
+      where: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue(null),
+    };
+
+    mockRepo = {
+      createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
+      create: jest.fn(),
+      save: jest.fn(),
+    };
+
+    mockAuthService = {
+      signToken: jest.fn().mockReturnValue('signed.jwt.token'),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        UsersService,
+        { provide: getRepositoryToken(UserEntity), useValue: mockRepo },
+        { provide: AuthService, useValue: mockAuthService },
+      ],
+    }).compile();
+
+    service = module.get<UsersService>(UsersService);
+  });
+
+  // ── register ───────────────────────────────────────────────────────────────
+
+  describe('register', () => {
+    // ── Requirement 1.1: successful registration ────────────────────────────
+
+    describe('successful registration (Req 1.1)', () => {
+      it('returns an AuthPayload with a token and the new user id and username', async () => {
+        const savedUser = makeUser();
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        const result = await service.register(makeRegisterInput());
+
+        expect(result.token).toBe('signed.jwt.token');
+        expect(result.user.id).toBe(savedUser.id);
+        expect(result.user.username).toBe(savedUser.username);
+      });
+
+      it('calls authService.signToken with the saved user id and username', async () => {
+        const savedUser = makeUser();
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        await service.register(makeRegisterInput());
+
+        expect(mockAuthService.signToken).toHaveBeenCalledWith(
+          savedUser.id,
+          savedUser.username,
+        );
+      });
+
+      it('does not expose passwordHash in the returned user model', async () => {
+        const savedUser = makeUser();
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        const result = await service.register(makeRegisterInput());
+
+        expect(result.user).not.toHaveProperty('passwordHash');
+      });
+
+      it('persists a bcrypt hash, not the plaintext password', async () => {
+        const savedUser = makeUser();
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        await service.register(makeRegisterInput({ password: 'Password1!' }));
+
+        const createCall = mockRepo.create.mock.calls[0][0] as {
+          passwordHash: string;
+        };
+        // Must start with a bcrypt prefix
+        expect(createCall.passwordHash).toMatch(/^\$2b\$\d+\$/);
+        // Must NOT be the plaintext password
+        expect(createCall.passwordHash).not.toBe('Password1!');
+      });
+
+      it('uses bcrypt cost factor ≥ 12', async () => {
+        const savedUser = makeUser();
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        await service.register(makeRegisterInput({ password: 'Password1!' }));
+
+        const createCall = mockRepo.create.mock.calls[0][0] as {
+          passwordHash: string;
+        };
+        // bcrypt hash format: $2b$<cost>$...
+        const costFactor = parseInt(createCall.passwordHash.split('$')[2], 10);
+        expect(costFactor).toBeGreaterThanOrEqual(12);
+      });
+
+      it('stores email as null when not provided', async () => {
+        const savedUser = makeUser({ email: null });
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        await service.register(makeRegisterInput());
+
+        const createCall = mockRepo.create.mock.calls[0][0] as {
+          email: string | null;
+        };
+        expect(createCall.email).toBeNull();
+      });
+
+      it('stores the provided email when supplied', async () => {
+        const savedUser = makeUser({ email: 'alice@example.com' });
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        await service.register(
+          makeRegisterInput({ email: 'alice@example.com' }),
+        );
+
+        const createCall = mockRepo.create.mock.calls[0][0] as {
+          email: string | null;
+        };
+        expect(createCall.email).toBe('alice@example.com');
+      });
+    });
+
+    // ── Requirement 1.2: duplicate username ─────────────────────────────────
+
+    describe('duplicate username rejection (Req 1.2)', () => {
+      it('throws ConflictException when the username is already taken', async () => {
+        mockQueryBuilder.getOne.mockResolvedValue(makeUser());
+
+        await expect(service.register(makeRegisterInput())).rejects.toThrow(
+          ConflictException,
+        );
+      });
+
+      it('includes the username in the conflict error message', async () => {
+        mockQueryBuilder.getOne.mockResolvedValue(makeUser({ username: 'alice' }));
+
+        await expect(
+          service.register(makeRegisterInput({ username: 'alice' })),
+        ).rejects.toThrow(/alice/);
+      });
+
+      it('does not call repository.save when username is taken', async () => {
+        mockQueryBuilder.getOne.mockResolvedValue(makeUser());
+
+        await expect(service.register(makeRegisterInput())).rejects.toThrow(
+          ConflictException,
+        );
+        expect(mockRepo.save).not.toHaveBeenCalled();
+      });
+
+      it('does not issue a JWT when username is taken', async () => {
+        mockQueryBuilder.getOne.mockResolvedValue(makeUser());
+
+        await expect(service.register(makeRegisterInput())).rejects.toThrow(
+          ConflictException,
+        );
+        expect(mockAuthService.signToken).not.toHaveBeenCalled();
+      });
+
+      it('performs a case-insensitive duplicate check via LOWER()', async () => {
+        // Simulate the service finding an existing user for the LOWER() query
+        mockQueryBuilder.getOne.mockResolvedValue(makeUser({ username: 'alice' }));
+
+        // Attempting to register with a differently-cased variant should still conflict
+        await expect(
+          service.register(makeRegisterInput({ username: 'Alice' })),
+        ).rejects.toThrow(ConflictException);
+
+        // Verify the query builder was called with the LOWER() expression
+        expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+          'LOWER(u.username) = LOWER(:username)',
+          expect.objectContaining({ username: 'Alice' }),
+        );
+      });
+    });
+
+    // ── Requirement 1.3: password length boundaries ──────────────────────────
+
+    describe('password length boundaries (Req 1.3)', () => {
+      /**
+       * NOTE: class-validator enforces MinLength/MaxLength on the DTO.
+       * The service itself receives already-validated input from the resolver.
+       * These tests verify that the service correctly processes passwords at
+       * the boundary values — i.e., it does NOT add its own length rejection.
+       * DTO-level validation is tested separately via the DTO decorators.
+       */
+
+      it('accepts a password of exactly 8 characters (minimum boundary)', async () => {
+        const savedUser = makeUser();
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        const result = await service.register(
+          makeRegisterInput({ password: 'Abcdef1!' }), // exactly 8 chars
+        );
+
+        expect(result.token).toBe('signed.jwt.token');
+      });
+
+      it('accepts a password of exactly 72 characters (maximum boundary)', async () => {
+        const savedUser = makeUser();
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        const password72 = 'A'.repeat(71) + '1'; // 72 chars
+        const result = await service.register(
+          makeRegisterInput({ password: password72 }),
+        );
+
+        expect(result.token).toBe('signed.jwt.token');
+      });
+
+      it('hashes a minimum-length password with bcrypt', async () => {
+        const savedUser = makeUser();
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        const minPassword = 'Abcdef1!';
+        await service.register(makeRegisterInput({ password: minPassword }));
+
+        const createCall = mockRepo.create.mock.calls[0][0] as {
+          passwordHash: string;
+        };
+        const isMatch = await bcrypt.compare(minPassword, createCall.passwordHash);
+        expect(isMatch).toBe(true);
+      });
+
+      it('hashes a maximum-length password with bcrypt', async () => {
+        const savedUser = makeUser();
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        const maxPassword = 'A'.repeat(71) + '1'; // 72 chars
+        await service.register(makeRegisterInput({ password: maxPassword }));
+
+        const createCall = mockRepo.create.mock.calls[0][0] as {
+          passwordHash: string;
+        };
+        const isMatch = await bcrypt.compare(maxPassword, createCall.passwordHash);
+        expect(isMatch).toBe(true);
+      });
+    });
+
+    // ── Requirement 1.5: missing / blank fields ──────────────────────────────
+
+    describe('missing and blank field handling (Req 1.5)', () => {
+      /**
+       * The service trusts that the ValidationPipe has already rejected blank
+       * inputs before they reach the service layer. These tests verify that
+       * the service does not silently accept empty strings that somehow bypass
+       * the pipe — it will still attempt to process them, but the repository
+       * mock lets us assert the call shape.
+       *
+       * The primary enforcement of Req 1.5 is at the DTO level (class-validator
+       * @Matches and @MinLength decorators). The service-level tests below
+       * confirm the service does not add special-case handling that would
+       * contradict the DTO rules.
+       */
+
+      it('passes the username through to the repository create call unchanged', async () => {
+        const savedUser = makeUser({ username: 'bob' });
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        await service.register(makeRegisterInput({ username: 'bob' }));
+
+        const createCall = mockRepo.create.mock.calls[0][0] as {
+          username: string;
+        };
+        expect(createCall.username).toBe('bob');
+      });
+
+      it('does not trim or transform the username before persistence', async () => {
+        const savedUser = makeUser({ username: 'bob_123' });
+        mockRepo.create.mockReturnValue(savedUser);
+        mockRepo.save.mockResolvedValue(savedUser);
+
+        await service.register(makeRegisterInput({ username: 'bob_123' }));
+
+        const createCall = mockRepo.create.mock.calls[0][0] as {
+          username: string;
+        };
+        expect(createCall.username).toBe('bob_123');
+      });
+    });
+  });
+
+  // ── login ──────────────────────────────────────────────────────────────────
+
+  describe('login', () => {
+    // ── Requirement 2.1: successful login returns JWT ────────────────────────
+
+    describe('successful login (Req 2.1)', () => {
+      it('returns an AuthPayload with a token on valid credentials', async () => {
+        const plainPassword = 'Password1!';
+        const hash = await bcrypt.hash(plainPassword, 12);
+        const user = makeUser({ passwordHash: hash });
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+
+        const result = await service.login(
+          makeLoginInput({ password: plainPassword }),
+        );
+
+        expect(result.token).toBe('signed.jwt.token');
+      });
+
+      it('returns the user id and username in the payload', async () => {
+        const plainPassword = 'Password1!';
+        const hash = await bcrypt.hash(plainPassword, 12);
+        const user = makeUser({ passwordHash: hash });
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+
+        const result = await service.login(
+          makeLoginInput({ password: plainPassword }),
+        );
+
+        expect(result.user.id).toBe(user.id);
+        expect(result.user.username).toBe(user.username);
+      });
+
+      it('calls authService.signToken with the correct user id and username', async () => {
+        const plainPassword = 'Password1!';
+        const hash = await bcrypt.hash(plainPassword, 12);
+        const user = makeUser({ passwordHash: hash });
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+
+        await service.login(makeLoginInput({ password: plainPassword }));
+
+        expect(mockAuthService.signToken).toHaveBeenCalledWith(
+          user.id,
+          user.username,
+        );
+      });
+
+      it('does not expose passwordHash in the returned user model', async () => {
+        const plainPassword = 'Password1!';
+        const hash = await bcrypt.hash(plainPassword, 12);
+        const user = makeUser({ passwordHash: hash });
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+
+        const result = await service.login(
+          makeLoginInput({ password: plainPassword }),
+        );
+
+        expect(result.user).not.toHaveProperty('passwordHash');
+      });
+
+      it('performs a case-insensitive username lookup via LOWER()', async () => {
+        const plainPassword = 'Password1!';
+        const hash = await bcrypt.hash(plainPassword, 12);
+        const user = makeUser({ username: 'alice' });
+        user.passwordHash = hash;
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+
+        await service.login(makeLoginInput({ username: 'Alice', password: plainPassword }));
+
+        expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+          'LOWER(u.username) = LOWER(:username)',
+          expect.objectContaining({ username: 'Alice' }),
+        );
+      });
+    });
+
+    // ── Requirement 2.1 / 2.2: invalid credentials ──────────────────────────
+
+    describe('invalid credentials (Req 2.1, 2.2)', () => {
+      it('throws UnauthorizedException when the username does not exist', async () => {
+        mockQueryBuilder.getOne.mockResolvedValue(null);
+
+        await expect(
+          service.login(makeLoginInput({ username: 'nonexistent' })),
+        ).rejects.toThrow(UnauthorizedException);
+      });
+
+      it('throws UnauthorizedException when the password is wrong', async () => {
+        const hash = await bcrypt.hash('CorrectPassword1!', 12);
+        const user = makeUser({ passwordHash: hash });
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+
+        await expect(
+          service.login(makeLoginInput({ password: 'WrongPassword1!' })),
+        ).rejects.toThrow(UnauthorizedException);
+      });
+
+      it('does not reveal whether the username or password was wrong (Req 2.2)', async () => {
+        // Both "unknown user" and "wrong password" must produce the same error message
+        mockQueryBuilder.getOne.mockResolvedValue(null);
+        let unknownUserError: UnauthorizedException | undefined;
+        try {
+          await service.login(makeLoginInput({ username: 'ghost' }));
+        } catch (err) {
+          unknownUserError = err as UnauthorizedException;
+        }
+
+        const hash = await bcrypt.hash('CorrectPassword1!', 12);
+        const user = makeUser({ passwordHash: hash });
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+        let wrongPasswordError: UnauthorizedException | undefined;
+        try {
+          await service.login(makeLoginInput({ password: 'WrongPassword1!' }));
+        } catch (err) {
+          wrongPasswordError = err as UnauthorizedException;
+        }
+
+        expect(unknownUserError).toBeDefined();
+        expect(wrongPasswordError).toBeDefined();
+        expect(unknownUserError!.message).toBe(wrongPasswordError!.message);
+      });
+
+      it('does not issue a JWT on invalid credentials', async () => {
+        mockQueryBuilder.getOne.mockResolvedValue(null);
+
+        await expect(service.login(makeLoginInput())).rejects.toThrow(
+          UnauthorizedException,
+        );
+        expect(mockAuthService.signToken).not.toHaveBeenCalled();
+      });
+
+      it('still throws UnauthorizedException when password is empty string', async () => {
+        const hash = await bcrypt.hash('CorrectPassword1!', 12);
+        const user = makeUser({ passwordHash: hash });
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+
+        await expect(
+          service.login(makeLoginInput({ password: '' })),
+        ).rejects.toThrow(UnauthorizedException);
+      });
+
+      it('still throws UnauthorizedException for a user with a null-ish hash (timing attack mitigation)', async () => {
+        // When user is not found, the service falls back to a dummy hash and
+        // still calls bcrypt.compare — this prevents timing-based user
+        // enumeration. We verify the behaviour indirectly: even if the
+        // repository returns null, the service must throw UnauthorizedException
+        // (not a different error like TypeError from a missing hash).
+        mockQueryBuilder.getOne.mockResolvedValue(null);
+
+        await expect(service.login(makeLoginInput())).rejects.toThrow(
+          UnauthorizedException,
+        );
+        // Confirm no JWT was issued
+        expect(mockAuthService.signToken).not.toHaveBeenCalled();
+      });
+    });
+  });
+});

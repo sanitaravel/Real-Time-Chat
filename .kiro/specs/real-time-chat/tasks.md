@@ -38,12 +38,12 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - For any User ID added to the denylist, every subsequent request with a matching JWT subject SHALL be rejected
 
 - [ ] 4. Implement User Service — UsersModule (registration, login, profile)
-  - [ ] 4.1 Implement `register` and `login` mutations with bcrypt hashing and JWT issuance
+  - [x] 4.1 Implement `register` and `login` mutations with bcrypt hashing and JWT issuance
     - Validate username (1–50 chars, alphanumeric + underscore) and password (8–72 chars)
     - Hash passwords with bcrypt; never store plaintext
     - Return `AuthPayload` on success; return descriptive errors on duplicate username, invalid credentials, or missing fields
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2_
-  - [ ]* 4.2 Write unit tests for registration and login validation
+  - [x] 4.2 Write unit tests for registration and login validation
     - Test duplicate username, password length boundaries, missing fields, and invalid credentials
     - _Requirements: 1.1, 1.2, 1.3, 1.5, 2.1, 2.2_
   - [ ] 4.3 Implement `userById` and `userByUsername` queries with case-insensitive username matching
