@@ -98,8 +98,8 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
 - [ ] 7. Checkpoint — User Service
   - Ensure all User Service tests pass, ask the user if questions arise.
 
-- [ ] 8. Implement Chat Service — database layer
-  - [ ] 8.1 Create TypeORM entities and migrations for Chat Service tables
+- [x] 8. Implement Chat Service — database layer
+  - [x] 8.1 Create TypeORM entities and migrations for Chat Service tables
     - Implement `ChatRoomEntity`, `RoomMembershipEntity`, `InvitationEntity`, `MessageEntity`, `RoomSequenceEntity`
     - Write migrations for all five tables including indexes (`messages_room_seq_idx`, `UNIQUE(room_id, sequence_number)`)
     - _Requirements: 4.1, 5.1, 5.5_
