@@ -3,6 +3,7 @@ import {
   Injectable,
   ConflictException,
   UnauthorizedException,
+  NotFoundException,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -105,6 +106,49 @@ export class UsersService {
     payload.token = token;
     payload.user = this.toUserModel(savedUser);
     return payload;
+  }
+
+  /**
+   * Finds a user by their UUID.
+   *
+   * @param id - The user's UUID.
+   * @returns The `UserModel` for the matching user.
+   * @throws NotFoundException if no user with the given ID exists.
+   *
+   * Requirements: 3.1, 3.3
+   */
+  async findById(id: string): Promise<UserModel> {
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) {
+      throw new NotFoundException(`User with id "${id}" was not found.`);
+    }
+    return this.toUserModel(user);
+  }
+
+  /**
+   * Finds a user by username using a case-insensitive match.
+   *
+   * Uses `WHERE LOWER(username) = LOWER(:username)` to leverage the
+   * `users_username_lower_idx` functional index.
+   *
+   * @param username - The username to search for (case-insensitive).
+   * @returns The `UserModel` for the matching user.
+   * @throws NotFoundException if no user with the given username exists.
+   *
+   * Requirements: 3.2, 3.3
+   */
+  async findByUsername(username: string): Promise<UserModel> {
+    const user = await this.userRepository
+      .createQueryBuilder('u')
+      .where('LOWER(u.username) = LOWER(:username)', { username })
+      .getOne();
+
+    if (!user) {
+      throw new NotFoundException(
+        `User with username "${username}" was not found.`,
+      );
+    }
+    return this.toUserModel(user);
   }
 
   /**

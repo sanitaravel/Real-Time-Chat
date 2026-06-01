@@ -1,8 +1,12 @@
-// AI-generated: Unit tests for UsersService — registration and login validation
+// AI-generated: Unit tests for UsersService — registration, login, and profile query validation
 import 'reflect-metadata';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { SelectQueryBuilder } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { UsersService } from './users.service';
@@ -55,6 +59,7 @@ describe('UsersService', () => {
     createQueryBuilder: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
+    findOne: jest.Mock;
   };
   let mockAuthService: { signToken: jest.Mock };
 
@@ -69,6 +74,7 @@ describe('UsersService', () => {
       createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
       create: jest.fn(),
       save: jest.fn(),
+      findOne: jest.fn().mockResolvedValue(null),
     };
 
     mockAuthService = {
@@ -506,6 +512,176 @@ describe('UsersService', () => {
         );
         // Confirm no JWT was issued
         expect(mockAuthService.signToken).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  // ── findById ───────────────────────────────────────────────────────────────
+
+  describe('findById', () => {
+    // ── Requirement 3.1: successful lookup by ID ─────────────────────────────
+
+    describe('successful lookup by ID (Req 3.1)', () => {
+      it('returns a UserModel with id, username, bio, and avatarUrl', async () => {
+        const user = makeUser({
+          bio: 'Hello world',
+          avatarUrl: 'https://example.com/avatar.png',
+        });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        const result = await service.findById(user.id);
+
+        expect(result.id).toBe(user.id);
+        expect(result.username).toBe(user.username);
+        expect(result.bio).toBe('Hello world');
+        expect(result.avatarUrl).toBe('https://example.com/avatar.png');
+      });
+
+      it('returns null for bio and avatarUrl when they are not set', async () => {
+        const user = makeUser({ bio: null, avatarUrl: null });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        const result = await service.findById(user.id);
+
+        expect(result.bio).toBeNull();
+        expect(result.avatarUrl).toBeNull();
+      });
+
+      it('does not expose passwordHash in the returned model', async () => {
+        const user = makeUser();
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        const result = await service.findById(user.id);
+
+        expect(result).not.toHaveProperty('passwordHash');
+      });
+
+      it('queries the repository with the provided id', async () => {
+        const user = makeUser();
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        await service.findById(user.id);
+
+        expect(mockRepo.findOne).toHaveBeenCalledWith({
+          where: { id: user.id },
+        });
+      });
+    });
+
+    // ── Requirement 3.3: not-found error ─────────────────────────────────────
+
+    describe('not-found error (Req 3.3)', () => {
+      it('throws NotFoundException when no user exists with the given id', async () => {
+        mockRepo.findOne = jest.fn().mockResolvedValue(null);
+
+        await expect(
+          service.findById('00000000-0000-0000-0000-000000000000'),
+        ).rejects.toThrow(NotFoundException);
+      });
+
+      it('includes the id in the not-found error message', async () => {
+        mockRepo.findOne = jest.fn().mockResolvedValue(null);
+        const missingId = '00000000-0000-0000-0000-000000000000';
+
+        await expect(service.findById(missingId)).rejects.toThrow(missingId);
+      });
+
+      it('does not return any user data when the user is not found', async () => {
+        mockRepo.findOne = jest.fn().mockResolvedValue(null);
+
+        let result: unknown;
+        try {
+          result = await service.findById('00000000-0000-0000-0000-000000000000');
+        } catch {
+          result = undefined;
+        }
+
+        expect(result).toBeUndefined();
+      });
+    });
+  });
+
+  // ── findByUsername ─────────────────────────────────────────────────────────
+
+  describe('findByUsername', () => {
+    // ── Requirement 3.2: case-insensitive username match ─────────────────────
+
+    describe('case-insensitive username match (Req 3.2)', () => {
+      it('returns a UserModel with id, username, bio, and avatarUrl', async () => {
+        const user = makeUser({
+          bio: 'Bio text',
+          avatarUrl: 'https://example.com/pic.jpg',
+        });
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+
+        const result = await service.findByUsername('alice');
+
+        expect(result.id).toBe(user.id);
+        expect(result.username).toBe(user.username);
+        expect(result.bio).toBe('Bio text');
+        expect(result.avatarUrl).toBe('https://example.com/pic.jpg');
+      });
+
+      it('uses LOWER() in the query to leverage the functional index', async () => {
+        const user = makeUser();
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+
+        await service.findByUsername('Alice');
+
+        expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+          'LOWER(u.username) = LOWER(:username)',
+          expect.objectContaining({ username: 'Alice' }),
+        );
+      });
+
+      it('returns null for bio and avatarUrl when they are not set', async () => {
+        const user = makeUser({ bio: null, avatarUrl: null });
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+
+        const result = await service.findByUsername('alice');
+
+        expect(result.bio).toBeNull();
+        expect(result.avatarUrl).toBeNull();
+      });
+
+      it('does not expose passwordHash in the returned model', async () => {
+        const user = makeUser();
+        mockQueryBuilder.getOne.mockResolvedValue(user);
+
+        const result = await service.findByUsername('alice');
+
+        expect(result).not.toHaveProperty('passwordHash');
+      });
+    });
+
+    // ── Requirement 3.3: not-found error ─────────────────────────────────────
+
+    describe('not-found error (Req 3.3)', () => {
+      it('throws NotFoundException when no user exists with the given username', async () => {
+        mockQueryBuilder.getOne.mockResolvedValue(null);
+
+        await expect(
+          service.findByUsername('nonexistent'),
+        ).rejects.toThrow(NotFoundException);
+      });
+
+      it('includes the username in the not-found error message', async () => {
+        mockQueryBuilder.getOne.mockResolvedValue(null);
+
+        await expect(service.findByUsername('ghost')).rejects.toThrow('ghost');
+      });
+
+      it('does not return any user data when the user is not found', async () => {
+        mockQueryBuilder.getOne.mockResolvedValue(null);
+
+        let result: unknown;
+        try {
+          result = await service.findByUsername('nobody');
+        } catch {
+          result = undefined;
+        }
+
+        expect(result).toBeUndefined();
       });
     });
   });

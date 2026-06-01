@@ -46,7 +46,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
   - [x] 4.2 Write unit tests for registration and login validation
     - Test duplicate username, password length boundaries, missing fields, and invalid credentials
     - _Requirements: 1.1, 1.2, 1.3, 1.5, 2.1, 2.2_
-  - [ ] 4.3 Implement `userById` and `userByUsername` queries with case-insensitive username matching
+  - [x] 4.3 Implement `userById` and `userByUsername` queries with case-insensitive username matching
     - Require valid JWT; return `User` or not-found error; `userByUsername` uses `LOWER()` index
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
   - [ ] 4.4 Implement `updateProfile` mutation (bio, avatarUrl, avatarFile)

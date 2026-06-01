@@ -1,13 +1,16 @@
-// AI-generated: UsersResolver — GraphQL mutations for register and login
-import { Resolver, Mutation, Args } from '@nestjs/graphql';
-import { UsePipes, ValidationPipe } from '@nestjs/common';
+// AI-generated: UsersResolver — GraphQL mutations for register and login, queries for user profile
+import { Resolver, Mutation, Query, Args } from '@nestjs/graphql';
+import { UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { AuthPayload } from './models/auth-payload.model';
+import { UserModel } from './models/user.model';
 import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
+import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
 
 /**
- * UsersResolver exposes the `register` and `login` GraphQL mutations.
+ * UsersResolver exposes the `register` and `login` GraphQL mutations,
+ * and the `userById` / `userByUsername` authenticated queries.
  *
  * Input validation is enforced by `ValidationPipe` with `whitelist: true`
  * and `forbidNonWhitelisted: true`, which strips unknown fields and rejects
@@ -17,8 +20,10 @@ import { LoginInput } from './dto/login.input';
  * - Validation failures → `BAD_USER_INPUT` (via NestJS `BadRequestException`)
  * - Duplicate username → `CONFLICT` (via NestJS `ConflictException`)
  * - Invalid credentials → `UNAUTHENTICATED` (via NestJS `UnauthorizedException`)
+ * - Not found → `NOT_FOUND` (via NestJS `NotFoundException`)
+ * - Missing/invalid JWT → `UNAUTHENTICATED` (via `JwtAuthGuard`)
  *
- * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2
+ * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 3.1, 3.2, 3.3, 3.4, 3.5
  */
 @Resolver()
 @UsePipes(
@@ -65,5 +70,48 @@ export class UsersResolver {
     @Args('input') input: LoginInput,
   ): Promise<AuthPayload> {
     return this.usersService.login(input);
+  }
+
+  /**
+   * Returns the profile of a user identified by their UUID.
+   *
+   * Requires a valid JWT. Returns a `NOT_FOUND` error if the user does not exist.
+   *
+   * @param id - The target user's UUID.
+   * @returns The matching `User` profile.
+   *
+   * Requirements: 3.1, 3.3, 3.4, 3.5
+   */
+  @UseGuards(JwtAuthGuard)
+  @Query(() => UserModel, {
+    name: 'userById',
+    description:
+      'Look up a user profile by UUID. Requires a valid JWT. Returns NOT_FOUND if the user does not exist.',
+  })
+  async userById(@Args('id', { type: () => String }) id: string): Promise<UserModel> {
+    return this.usersService.findById(id);
+  }
+
+  /**
+   * Returns the profile of a user identified by their username (case-insensitive).
+   *
+   * Requires a valid JWT. Uses the `LOWER()` functional index for efficient lookup.
+   * Returns a `NOT_FOUND` error if no matching user exists.
+   *
+   * @param username - The target user's username (case-insensitive).
+   * @returns The matching `User` profile.
+   *
+   * Requirements: 3.2, 3.3, 3.4, 3.5
+   */
+  @UseGuards(JwtAuthGuard)
+  @Query(() => UserModel, {
+    name: 'userByUsername',
+    description:
+      'Look up a user profile by username (case-insensitive). Requires a valid JWT. Returns NOT_FOUND if the user does not exist.',
+  })
+  async userByUsername(
+    @Args('username', { type: () => String }) username: string,
+  ): Promise<UserModel> {
+    return this.usersService.findByUsername(username);
   }
 }
