@@ -1,0 +1,18 @@
+{
+  "name": "@real-time-chat/shared",
+  "version": "1.0.0",
+  "description": "Shared TypeScript types and constants for the real-time-chat monorepo",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "clean": "rimraf dist"
+  },
+  "devDependencies": {
+    "typescript": "5.9.2"
+  }
+}
