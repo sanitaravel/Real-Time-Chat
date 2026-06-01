@@ -49,7 +49,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
   - [x] 4.3 Implement `userById` and `userByUsername` queries with case-insensitive username matching
     - Require valid JWT; return `User` or not-found error; `userByUsername` uses `LOWER()` index
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
-  - [ ] 4.4 Implement `updateProfile` mutation (bio, avatarUrl, avatarFile)
+  - [x] 4.4 Implement `updateProfile` mutation (bio, avatarUrl, avatarFile)
     - Validate bio ≤ 300 Unicode codepoints (no null bytes); validate avatarUrl as absolute URL ≤ 2048 chars
     - Reject requests with both `avatarUrl` and `avatarFile`; reject requests with no fields provided
     - Delegate file storage to `FileModule`; return error without persisting partial state on storage failure

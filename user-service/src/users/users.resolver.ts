@@ -1,4 +1,4 @@
-// AI-generated: UsersResolver — GraphQL mutations for register and login, queries for user profile
+// AI-generated: UsersResolver — GraphQL mutations for register, login, and updateProfile; queries for user profile
 import { Resolver, Mutation, Query, Args } from '@nestjs/graphql';
 import { UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
 import { UsersService } from './users.service';
@@ -6,10 +6,13 @@ import { AuthPayload } from './models/auth-payload.model';
 import { UserModel } from './models/user.model';
 import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
+import { UpdateProfileInput } from './dto/update-profile.input';
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { JwtPayload } from '@real-time-chat/shared';
 
 /**
- * UsersResolver exposes the `register` and `login` GraphQL mutations,
+ * UsersResolver exposes the `register`, `login`, and `updateProfile` GraphQL mutations,
  * and the `userById` / `userByUsername` authenticated queries.
  *
  * Input validation is enforced by `ValidationPipe` with `whitelist: true`
@@ -23,7 +26,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
  * - Not found → `NOT_FOUND` (via NestJS `NotFoundException`)
  * - Missing/invalid JWT → `UNAUTHENTICATED` (via `JwtAuthGuard`)
  *
- * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 3.1, 3.2, 3.3, 3.4, 3.5
+ * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6–3.16
  */
 @Resolver()
 @UsePipes(
@@ -70,6 +73,31 @@ export class UsersResolver {
     @Args('input') input: LoginInput,
   ): Promise<AuthPayload> {
     return this.usersService.login(input);
+  }
+
+  /**
+   * Updates the authenticated user's profile (bio, avatarUrl, or avatarFile).
+   *
+   * The target user is derived from the JWT — no userId argument is accepted.
+   * At least one field must be provided. `avatarUrl` and `avatarFile` are
+   * mutually exclusive.
+   *
+   * @param currentUser - The authenticated user's JWT payload.
+   * @param input - Profile update input.
+   * @returns The updated `UserModel`.
+   *
+   * Requirements: 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 3.16
+   */
+  @UseGuards(JwtAuthGuard)
+  @Mutation(() => UserModel, {
+    description:
+      "Update the authenticated user's profile (bio, avatarUrl, or avatarFile). Requires a valid JWT.",
+  })
+  async updateProfile(
+    @CurrentUser() currentUser: JwtPayload,
+    @Args('input') input: UpdateProfileInput,
+  ): Promise<UserModel> {
+    return this.usersService.updateProfile(currentUser.sub, input);
   }
 
   /**

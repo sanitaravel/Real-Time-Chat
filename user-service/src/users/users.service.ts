@@ -1,9 +1,10 @@
-// AI-generated: UsersService — registration, login, and user lookup
+// AI-generated: UsersService — registration, login, user lookup, and profile update
 import {
   Injectable,
   ConflictException,
   UnauthorizedException,
   NotFoundException,
+  BadRequestException,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -11,21 +12,24 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { UserEntity } from './entities/user.entity';
 import { AuthService } from '../auth/auth.service';
+import { FileService } from '../file/file.service';
 import { AuthPayload } from './models/auth-payload.model';
 import { UserModel } from './models/user.model';
 import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
+import { UpdateProfileInput } from './dto/update-profile.input';
 
 /** bcrypt cost factor — must be ≥ 12 per security guidelines. */
 const BCRYPT_ROUNDS = 12;
 
 /**
- * UsersService handles user registration, authentication, and profile retrieval.
+ * UsersService handles user registration, authentication, profile retrieval,
+ * and profile updates.
  *
  * Passwords are hashed with bcrypt (cost factor {@link BCRYPT_ROUNDS}) before storage.
  * Plaintext passwords are never persisted or logged.
  *
- * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2
+ * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 3.6–3.16
  */
 @Injectable()
 export class UsersService {
@@ -35,6 +39,7 @@ export class UsersService {
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
     private readonly authService: AuthService,
+    private readonly fileService: FileService,
   ) {}
 
   /**
@@ -201,5 +206,75 @@ export class UsersService {
     payload.token = token;
     payload.user = this.toUserModel(user);
     return payload;
+  }
+
+  /**
+   * Updates the authenticated user's profile.
+   *
+   * Validation (cross-field):
+   * - At least one field must be provided.
+   * - `avatarUrl` and `avatarFile` are mutually exclusive.
+   *
+   * If `avatarFile` is provided, delegates to `FileService.storeAvatar()`.
+   * If file storage fails, the error is propagated and the DB is NOT written.
+   *
+   * @param userId - The authenticated user's UUID (from JWT).
+   * @param input - The profile update input.
+   * @returns The updated `UserModel`.
+   * @throws BadRequestException if no fields are provided or both avatar fields are set.
+   * @throws NotFoundException if the user does not exist.
+   *
+   * Requirements: 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 3.16
+   */
+  async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserModel> {
+    const { bio, avatarUrl, avatarFile } = input;
+
+    // Cross-field validation: at least one field must be provided
+    const hasAvatarFile = avatarFile !== undefined;
+    const hasAvatarUrl = avatarUrl !== undefined;
+    const hasBio = bio !== undefined;
+
+    if (!hasBio && !hasAvatarUrl && !hasAvatarFile) {
+      throw new BadRequestException(
+        'At least one field (bio, avatarUrl, or avatarFile) must be provided.',
+      );
+    }
+
+    // Cross-field validation: avatarUrl and avatarFile are mutually exclusive
+    if (hasAvatarUrl && hasAvatarFile) {
+      throw new BadRequestException(
+        'avatarUrl and avatarFile are mutually exclusive. Provide only one.',
+      );
+    }
+
+    // Resolve file upload BEFORE any DB operation — if it fails, do NOT write to DB
+    let resolvedAvatarUrl: string | undefined;
+    if (hasAvatarFile) {
+      // Resolve the Promise<FileUpload> and delegate to FileService
+      const resolvedFile = await avatarFile;
+      // This will throw BadRequestException or InternalServerErrorException on failure
+      resolvedAvatarUrl = await this.fileService.storeAvatar(resolvedFile);
+    } else if (hasAvatarUrl) {
+      resolvedAvatarUrl = avatarUrl;
+    }
+
+    // Load the user entity
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException(`User with id "${userId}" was not found.`);
+    }
+
+    // Build update object with only provided fields
+    if (hasBio) {
+      user.bio = bio;
+    }
+    if (resolvedAvatarUrl !== undefined) {
+      user.avatarUrl = resolvedAvatarUrl;
+    }
+
+    const savedUser = await this.userRepository.save(user);
+    this.logger.log(`Profile updated for user: ${savedUser.id}`);
+
+    return this.toUserModel(savedUser);
   }
 }

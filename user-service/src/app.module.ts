@@ -12,7 +12,6 @@ import { PasswordModule } from './password/password.module';
 import { AuthModule } from './auth/auth.module';
 import { UserEntity } from './users/entities/user.entity';
 import { ResetTokenEntity } from './password/entities/reset-token.entity';
-
 /**
  * Root application module.
  *
