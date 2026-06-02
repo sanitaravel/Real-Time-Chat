@@ -1,16 +1,20 @@
-// AI-generated: Root AppModule wiring ConfigModule, TypeOrmModule, GraphQLModule, AuthModule, and RoomsModule
+// AI-generated: Root AppModule wiring ConfigModule, TypeOrmModule, GraphQLModule, AuthModule, RoomsModule, and SubscriptionsModule
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { JwtService } from '@nestjs/jwt';
 import * as Joi from 'joi';
+import { JwtPayload } from '@real-time-chat/shared';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { DenylistService } from './auth/denylist.service';
 import { RoomsModule } from './rooms/rooms.module';
 import { MessagesModule } from './messages/messages.module';
 import { BrokerModule } from './broker/broker.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { ChatRoomEntity } from './rooms/entities/chat-room.entity';
 import { RoomMembershipEntity } from './rooms/entities/room-membership.entity';
 import { InvitationEntity } from './rooms/entities/invitation.entity';
@@ -23,9 +27,12 @@ import { RoomSequenceEntity } from './messages/entities/room-sequence.entity';
  * Wires up:
  * - ConfigModule (global, reads .env, validates required env vars with Joi)
  * - TypeOrmModule (async, reads DATABASE_URL from ConfigService)
- * - GraphQLModule (code-first, Apollo Server 5)
+ * - GraphQLModule (code-first, Apollo Server 5, with graphql-ws subscription support)
  * - AuthModule (JWT validation guard, denylist, startup health check)
  * - RoomsModule (chat room creation and management)
+ * - MessagesModule (message persistence and sequence number assignment)
+ * - BrokerModule (Redis Pub/Sub for cross-instance fan-out)
+ * - SubscriptionsModule (WebSocket subscription management for real-time delivery)
  */
 @Module({
   imports: [
@@ -78,19 +85,68 @@ import { RoomSequenceEntity } from './messages/entities/room-sequence.entity';
       }),
     }),
 
-    // GraphQL module — code-first schema generation via Apollo Server 5
-    GraphQLModule.forRoot<ApolloDriverConfig>({
+    // GraphQL module — code-first schema generation via Apollo Server 5 with subscription support
+    GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
-      autoSchemaFile: true,
-      sortSchema: true,
-      playground: false,
-      introspection: true,
-      // AI-generated: Expose the HTTP request in the GraphQL context for JwtAuthGuard
-      context: ({ req }: { req: unknown }) => ({ req }),
-      formatError: (error) => ({
-        message: error.message,
-        extensions: {
-          code: error.extensions?.['code'] ?? 'INTERNAL_SERVER_ERROR',
+      imports: [AuthModule],
+      inject: [JwtService, DenylistService],
+      useFactory: (
+        jwtService: JwtService,
+        denylistService: DenylistService,
+      ) => ({
+        autoSchemaFile: true,
+        sortSchema: true,
+        playground: false,
+        introspection: true,
+        // AI-generated: Expose the HTTP request in the GraphQL context for JwtAuthGuard and subscriptions
+        context: ({ req, extra }: { req?: unknown; extra?: unknown }) => {
+          // For WebSocket subscriptions, extra contains the validated user from onConnect
+          const extraObj = extra as Record<string, unknown> | undefined;
+          if (extraObj?.['user']) {
+            return { req: { user: extraObj['user'] } };
+          }
+          return { req };
+        },
+        formatError: (error: { message: string; extensions?: Record<string, unknown> }) => ({
+          message: error.message,
+          extensions: {
+            code: error.extensions?.['code'] ?? 'INTERNAL_SERVER_ERROR',
+          },
+        }),
+        // AI-generated: Enable subscriptions via graphql-ws WebSocket transport with JWT validation
+        subscriptions: {
+          'graphql-ws': {
+            path: '/graphql',
+            onConnect: async (ctx: unknown) => {
+              const context = ctx as {
+                connectionParams?: Record<string, unknown>;
+                extra: Record<string, unknown>;
+              };
+              const { connectionParams } = context;
+              const token = connectionParams?.['token'] as string | undefined;
+              if (!token) {
+                return false;
+              }
+
+              // Validate JWT signature and expiry
+              let payload: JwtPayload;
+              try {
+                payload = jwtService.verify<JwtPayload>(token);
+              } catch {
+                return false;
+              }
+
+              // Check Redis denylist for deleted users
+              const isDenied = await denylistService.isUserDenylisted(payload.sub);
+              if (isDenied) {
+                return false;
+              }
+
+              // Store the validated user in extra for the context factory
+              context.extra['user'] = payload;
+              return true;
+            },
+          },
         },
       }),
     }),
@@ -99,6 +155,7 @@ import { RoomSequenceEntity } from './messages/entities/room-sequence.entity';
     RoomsModule,
     MessagesModule,
     BrokerModule,
+    SubscriptionsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

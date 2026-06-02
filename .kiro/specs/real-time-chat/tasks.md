@@ -184,8 +184,8 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Subscribe to `user:deleted:{userId}` channel to terminate active subscriptions and clean up memberships
     - _Requirements: 6.1, 6.5, 6.7, 8.1, 8.4, 8.5, 14.6, 14.7_
 
-- [ ] 13. Implement Chat Service — SubscriptionsModule (GraphQL subscriptions)
-  - [ ] 13.1 Implement `messageReceived` GraphQL subscription
+- [x] 13. Implement Chat Service — SubscriptionsModule (GraphQL subscriptions)
+  - [x] 13.1 Implement `messageReceived` GraphQL subscription
     - Validate JWT from WebSocket `connectionParams` during handshake; reject unauthenticated connections
     - Open a single subscription per authenticated user covering all rooms the user is a member of
     - Route incoming `BrokerMessageEvent` messages to the correct subscriber based on room membership
