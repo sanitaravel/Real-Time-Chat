@@ -310,11 +310,11 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - If user owns rooms with no other members (sole member): proceed with deletion; Chat Service will auto-delete those empty rooms
     - If user owns no rooms or all owned rooms are empty: proceed with deletion normally
     - _Requirements: 14.9, 18.1, 18.2, 18.4, 18.5_
-  - [ ]* 21.2 Write property test for account deletion ownership gating (Property 16)
+  - [x] 21.2 Write property test for account deletion ownership gating (Property 16)
     - **Property 16: Account Deletion Ownership Gating**
     - **Validates: Requirements 14.9, 14.10, 18.1, 18.2, 18.3, 18.4, 18.5**
     - Users owning rooms with other members are blocked (error includes exact blocking room IDs); users owning only empty rooms proceed (rooms are deleted); users owning no rooms proceed
-  - [ ]* 21.3 Write unit tests for deleteAccount gating logic
+  - [x] 21.3 Write unit tests for deleteAccount gating logic
     - Test: user owns room with 2 other members → deletion blocked, error contains room ID
     - Test: user owns room as sole member → deletion succeeds, room is deleted
     - Test: user owns no rooms → deletion proceeds normally
