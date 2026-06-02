@@ -107,8 +107,8 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Verify the DB-level uniqueness constraint rejects duplicate sequence numbers for the same room
     - _Requirements: 5.5_
 
-- [ ] 9. Implement Chat Service — AuthModule (JWT validation + denylist)
-  - [ ] 9.1 Implement `AuthModule` in Chat Service (validation only, no issuance)
+- [x] 9. Implement Chat Service — AuthModule (JWT validation + denylist)
+  - [x] 9.1 Implement `AuthModule` in Chat Service (validation only, no issuance)
     - Validate JWT signature using `JWT_SECRET`; reject expired or invalid tokens
     - Check Redis denylist (`denylist:{userId}`) on every request; reject deleted users
     - _Requirements: 2.5, 14.5_
