@@ -4,9 +4,6 @@ import {
   IsOptional,
   IsUrl,
   MaxLength,
-  ValidatorConstraint,
-  ValidatorConstraintInterface,
-  ValidationArguments,
   Validate,
   registerDecorator,
   ValidationOptions,
@@ -15,43 +12,13 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const GraphQLUpload = require('graphql-upload/GraphQLUpload.mjs').default as import('graphql').GraphQLScalarType;
 import type { FileUpload } from '../../file/file-upload.interface';
+import {
+  MaxCodepointsConstraint,
+  NoNullBytesConstraint,
+} from './bio-validators';
 
-// ── Custom validator: bio codepoint length and null-byte check ────────────────
-
-/**
- * Validates that a string contains no null bytes (U+0000).
- *
- * Requirements: 3.7
- */
-@ValidatorConstraint({ name: 'noNullBytes', async: false })
-export class NoNullBytesConstraint implements ValidatorConstraintInterface {
-  validate(value: unknown): boolean {
-    if (typeof value !== 'string') return true; // let other validators handle type
-    return !value.includes('\u0000');
-  }
-
-  defaultMessage(_args: ValidationArguments): string {
-    return 'bio must not contain null bytes';
-  }
-}
-
-/**
- * Validates that a string is at most 300 Unicode codepoints.
- * Uses `Array.from(str).length` to count codepoints, not UTF-16 code units.
- *
- * Requirements: 3.7
- */
-@ValidatorConstraint({ name: 'maxCodepoints', async: false })
-export class MaxCodepointsConstraint implements ValidatorConstraintInterface {
-  validate(value: unknown): boolean {
-    if (typeof value !== 'string') return true; // let other validators handle type
-    return Array.from(value).length <= 300;
-  }
-
-  defaultMessage(_args: ValidationArguments): string {
-    return 'bio must be at most 300 Unicode codepoints';
-  }
-}
+// Re-export validators for test use (avoids ESM loading issues in Jest)
+export { MaxCodepointsConstraint, NoNullBytesConstraint };
 
 // ── Decorator helpers ─────────────────────────────────────────────────────────
 

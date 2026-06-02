@@ -37,7 +37,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - **Validates: Requirements 14.5**
     - For any User ID added to the denylist, every subsequent request with a matching JWT subject SHALL be rejected
 
-- [ ] 4. Implement User Service — UsersModule (registration, login, profile)
+- [x] 4. Implement User Service — UsersModule (registration, login, profile)
   - [x] 4.1 Implement `register` and `login` mutations with bcrypt hashing and JWT issuance
     - Validate username (1–50 chars, alphanumeric + underscore) and password (8–72 chars)
     - Hash passwords with bcrypt; never store plaintext
@@ -54,7 +54,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Reject requests with both `avatarUrl` and `avatarFile`; reject requests with no fields provided
     - Delegate file storage to `FileModule`; return error without persisting partial state on storage failure
     - _Requirements: 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 3.16_
-  - [ ]* 4.5 Write property test for bio/description length validation (Property 6 — User side)
+  - [x] 4.5 Write property test for bio/description length validation (Property 6 — User side)
     - **Property 6: Text Field Length Validation (Bio)**
     - **Validates: Requirements 3.6, 3.7**
     - For any Unicode string, update succeeds iff codepoint count ≤ 300 (excluding null bytes)

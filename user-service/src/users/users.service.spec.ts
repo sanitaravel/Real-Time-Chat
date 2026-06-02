@@ -9,11 +9,18 @@ import {
 } from '@nestjs/common';
 import { SelectQueryBuilder } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import * as fc from 'fast-check';
+import { it as fcIt } from '@fast-check/jest';
 import { UsersService } from './users.service';
 import { UserEntity } from './entities/user.entity';
 import { AuthService } from '../auth/auth.service';
+import { FileService } from '../file/file.service';
 import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
+import {
+  MaxCodepointsConstraint,
+  NoNullBytesConstraint,
+} from './dto/bio-validators';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -48,6 +55,9 @@ function makeLoginInput(overrides: Partial<LoginInput> = {}): LoginInput {
 
 // ── test suite ────────────────────────────────────────────────────────────────
 
+// Configure fast-check for property-based tests
+fc.configureGlobal({ numRuns: 100, verbose: true });
+
 describe('UsersService', () => {
   let service: UsersService;
 
@@ -62,6 +72,7 @@ describe('UsersService', () => {
     findOne: jest.Mock;
   };
   let mockAuthService: { signToken: jest.Mock };
+  let mockFileService: { storeAvatar: jest.Mock };
 
   beforeEach(async () => {
     // QueryBuilder mock — returns null by default (no existing user)
@@ -81,11 +92,16 @@ describe('UsersService', () => {
       signToken: jest.fn().mockReturnValue('signed.jwt.token'),
     };
 
+    mockFileService = {
+      storeAvatar: jest.fn().mockResolvedValue('https://example.com/avatar.png'),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: getRepositoryToken(UserEntity), useValue: mockRepo },
         { provide: AuthService, useValue: mockAuthService },
+        { provide: FileService, useValue: mockFileService },
       ],
     }).compile();
 
@@ -682,6 +698,269 @@ describe('UsersService', () => {
         }
 
         expect(result).toBeUndefined();
+      });
+    });
+  });
+
+  // ── updateProfile ──────────────────────────────────────────────────────────
+
+  describe('updateProfile', () => {
+    // No nested beforeEach needed — the outer beforeEach already sets up
+    // service with mockFileService. We just reset the mocks as needed per test.
+
+    // ── Requirement 3.6, 3.7: bio length validation ──────────────────────────
+
+    describe('bio length validation (Req 3.6, 3.7)', () => {
+      /**
+       * The service trusts that the DTO validators have already rejected invalid
+       * bio strings. The ValidationPipe runs before the resolver calls the service.
+       * 
+       * These tests verify that:
+       * 1. The MaxCodepointsConstraint validator correctly counts codepoints
+       * 2. The service accepts bio strings that pass validation
+       * 3. The service does not add additional length checks that contradict the DTO
+       */
+
+      it('accepts a bio with exactly 300 Unicode codepoints', async () => {
+        // Construct a string with exactly 300 codepoints
+        const bio300 = 'A'.repeat(300);
+        const user = makeUser();
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+        mockRepo.save = jest.fn().mockResolvedValue({ ...user, bio: bio300 });
+
+        const result = await service.updateProfile(user.id, { bio: bio300 });
+
+        expect(result.bio).toBe(bio300);
+      });
+
+      it('accepts an empty string bio (0 codepoints)', async () => {
+        const user = makeUser();
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+        mockRepo.save = jest.fn().mockResolvedValue({ ...user, bio: '' });
+
+        const result = await service.updateProfile(user.id, { bio: '' });
+
+        expect(result.bio).toBe('');
+      });
+
+      it('accepts a bio with multi-byte Unicode characters (emoji, CJK)', async () => {
+        // '👨‍👩‍👧‍👦' is a family emoji consisting of multiple codepoints joined with ZWJ
+        // '你好' is 2 CJK codepoints
+        const bioWithMultiByte = '👨‍👩‍👧‍👦你好'.repeat(30); // Total codepoints varies by normalization
+        const codepointCount = Array.from(bioWithMultiByte).length;
+
+        // Only test if it's within valid range
+        if (codepointCount <= 300) {
+          const user = makeUser();
+          mockRepo.findOne = jest.fn().mockResolvedValue(user);
+          mockRepo.save = jest.fn().mockResolvedValue({ ...user, bio: bioWithMultiByte });
+
+          const result = await service.updateProfile(user.id, { bio: bioWithMultiByte });
+
+          expect(result.bio).toBe(bioWithMultiByte);
+        }
+      });
+
+      it('persists the bio to the database when valid', async () => {
+        const bio = 'Hello world!';
+        const user = makeUser();
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+        mockRepo.save = jest.fn().mockResolvedValue({ ...user, bio });
+
+        await service.updateProfile(user.id, { bio });
+
+        const saveCall = mockRepo.save.mock.calls[0][0] as UserEntity;
+        expect(saveCall.bio).toBe(bio);
+      });
+
+      it('does not transform or trim the bio before persistence', async () => {
+        const bioWithWhitespace = '  Hello world!  \n';
+        const user = makeUser();
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+        mockRepo.save = jest.fn().mockResolvedValue({ ...user, bio: bioWithWhitespace });
+
+        await service.updateProfile(user.id, { bio: bioWithWhitespace });
+
+        const saveCall = mockRepo.save.mock.calls[0][0] as UserEntity;
+        expect(saveCall.bio).toBe(bioWithWhitespace);
+      });
+
+      // ── Property-Based Test: MaxCodepointsConstraint ─────────────────────
+
+      // Feature: real-time-chat, Property 6: Text Field Length Validation (Bio)
+      describe('Property 6: Text Field Length Validation (Bio) — validator', () => {
+        const validator = new MaxCodepointsConstraint();
+
+        // Use fcIt.prop for property-based tests — the @fast-check/jest v2 API
+        fcIt.prop(
+          // Use fullUnicodeString to include SMP characters (emoji, supplemental CJK)
+          [fc.fullUnicodeString({ minLength: 0, maxLength: 300 })],
+          { numRuns: 100 },
+        )(
+          'accepts any string with codepoint count ≤ 300',
+          (str: string) => {
+            const codepointCount = Array.from(str).length;
+            // The generator ensures ≤ 300 codepoints; validator must return true
+            expect(codepointCount).toBeLessThanOrEqual(300);
+            expect(validator.validate(str)).toBe(true);
+          },
+        );
+
+        fcIt.prop(
+          // Generate strings that are guaranteed to exceed 300 codepoints
+          [fc.fullUnicodeString({ minLength: 301, maxLength: 400 })],
+          { numRuns: 100 },
+        )(
+          'rejects any string with codepoint count > 300',
+          (str: string) => {
+            const codepointCount = Array.from(str).length;
+            // The generator ensures > 300 codepoints; validator must return false
+            expect(codepointCount).toBeGreaterThan(300);
+            expect(validator.validate(str)).toBe(false);
+          },
+        );
+
+        it('counts multi-byte characters by codepoint, not UTF-16 code units', () => {
+          // '😀' is 1 codepoint but 2 UTF-16 code units
+          const emoji = '😀';
+          expect(emoji.length).toBe(2); // UTF-16 code units
+          expect(Array.from(emoji).length).toBe(1); // codepoints
+
+          // A string with exactly 300 emoji codepoints
+          const bio300Emoji = emoji.repeat(300);
+          expect(bio300Emoji.length).toBe(600); // UTF-16 units
+          expect(Array.from(bio300Emoji).length).toBe(300); // codepoints
+
+          expect(validator.validate(bio300Emoji)).toBe(true);
+
+          // 301 emoji codepoints should be rejected
+          const bio301Emoji = emoji.repeat(301);
+          expect(Array.from(bio301Emoji).length).toBe(301);
+          expect(validator.validate(bio301Emoji)).toBe(false);
+        });
+
+        it('accepts exactly 300 ASCII codepoints (boundary)', () => {
+          const bio300 = 'A'.repeat(300);
+          expect(Array.from(bio300).length).toBe(300);
+          expect(validator.validate(bio300)).toBe(true);
+        });
+
+        it('rejects 301 ASCII codepoints (boundary + 1)', () => {
+          const bio301 = 'A'.repeat(301);
+          expect(Array.from(bio301).length).toBe(301);
+          expect(validator.validate(bio301)).toBe(false);
+        });
+
+        it('accepts an empty string (0 codepoints)', () => {
+          expect(validator.validate('')).toBe(true);
+        });
+
+        it('returns true for non-string values (type coercion guard)', () => {
+          expect(validator.validate(123)).toBe(true);
+          expect(validator.validate(null)).toBe(true);
+          expect(validator.validate(undefined)).toBe(true);
+        });
+      });
+
+      // ── Property-Based Test: NoNullBytesConstraint ───────────────────────
+
+      describe('Property 6: Text Field Length Validation (Bio) — null byte rejection', () => {
+        const validator = new NoNullBytesConstraint();
+
+        fcIt.prop(
+          [
+            fc.fullUnicodeString({ minLength: 1, maxLength: 299 }).filter(s => !s.includes('\u0000')),
+            fc.integer({ min: 0, max: 299 }), // insertion position
+          ],
+          { numRuns: 100 },
+        )(
+          'rejects any string containing null bytes (U+0000)',
+          (baseStr: string, pos: number) => {
+            const insertPos = Math.min(pos, baseStr.length);
+            const strWithNullByte =
+              baseStr.slice(0, insertPos) + '\u0000' + baseStr.slice(insertPos);
+
+            expect(validator.validate(strWithNullByte)).toBe(false);
+          },
+        );
+
+        fcIt.prop(
+          [fc.fullUnicodeString({ minLength: 0, maxLength: 300 }).filter(s => !s.includes('\u0000'))],
+          { numRuns: 100 },
+        )(
+          'accepts any string without null bytes',
+          (str: string) => {
+            expect(validator.validate(str)).toBe(true);
+          },
+        );
+
+        it('rejects a string that is only a null byte', () => {
+          expect(validator.validate('\u0000')).toBe(false);
+        });
+
+        it('rejects a string with multiple null bytes', () => {
+          expect(validator.validate('hello\u0000world\u0000')).toBe(false);
+        });
+
+        it('returns true for non-string values (type coercion guard)', () => {
+          expect(validator.validate(123)).toBe(true);
+          expect(validator.validate(null)).toBe(true);
+          expect(validator.validate(undefined)).toBe(true);
+        });
+      });
+
+      // ── Property-Based Test: updateProfile end-to-end ────────────────────
+
+      // Feature: real-time-chat, Property 6: Text Field Length Validation (Bio)
+      describe('Property 6: Text Field Length Validation (Bio) — service integration', () => {
+        fcIt.prop(
+          // Generate bio strings that are guaranteed valid: ≤ 300 codepoints, no null bytes
+          [fc.fullUnicodeString({ minLength: 0, maxLength: 300 }).filter(s => !s.includes('\u0000'))],
+          { numRuns: 100 },
+        )(
+          'updateProfile succeeds for any valid bio (≤ 300 codepoints, no null bytes)',
+          async (bio: string) => {
+            // The generator + filter guarantees: ≤ 300 codepoints, no null bytes
+            expect(Array.from(bio).length).toBeLessThanOrEqual(300);
+            expect(bio.includes('\u0000')).toBe(false);
+
+            const user = makeUser();
+            mockRepo.findOne = jest.fn().mockResolvedValue(user);
+            mockRepo.save = jest.fn().mockResolvedValue({ ...user, bio });
+
+            const result = await service.updateProfile(user.id, { bio });
+
+            // The service must persist and return the bio unchanged
+            expect(result.bio).toBe(bio);
+            expect(mockRepo.save).toHaveBeenCalled();
+          },
+        );
+
+        it('boundary: updateProfile accepts exactly 300 codepoints', async () => {
+          const bio300 = 'A'.repeat(300);
+          expect(Array.from(bio300).length).toBe(300);
+
+          const user = makeUser();
+          mockRepo.findOne = jest.fn().mockResolvedValue(user);
+          mockRepo.save = jest.fn().mockResolvedValue({ ...user, bio: bio300 });
+
+          const result = await service.updateProfile(user.id, { bio: bio300 });
+
+          expect(result.bio).toBe(bio300);
+        });
+
+        it('boundary: updateProfile accepts 0 codepoints (empty string)', async () => {
+          const bio0 = '';
+          expect(Array.from(bio0).length).toBe(0);
+
+          const user = makeUser();
+          mockRepo.findOne = jest.fn().mockResolvedValue(user);
+          mockRepo.save = jest.fn().mockResolvedValue({ ...user, bio: bio0 });
+
+          const result = await service.updateProfile(user.id, { bio: bio0 });
+
+          expect(result.bio).toBe(bio0);
+        });
       });
     });
   });
