@@ -193,15 +193,15 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - On connection close, unsubscribe from Redis channels; complete cleanup within 5 seconds
     - _Requirements: 6.2, 6.3, 6.4, 6.5, 6.6, 8.1, 8.4_
 
-- [ ] 14. Checkpoint — Chat Service core
+- [x] 14. Checkpoint — Chat Service core
   - Ensure all Chat Service unit and property tests pass, ask the user if questions arise.
 
-- [ ] 15. Write Chat Service integration tests
-  - [ ]* 15.1 Write integration tests for `sendMessage` flow (real PostgreSQL via testcontainers)
+- [x] 15. Write Chat Service integration tests
+  - [x] 15.1 Write integration tests for `sendMessage` flow (real PostgreSQL via testcontainers)
     - Success path: member sends message, receives persisted message with correct fields
     - Authorization error path: non-member send attempt returns `FORBIDDEN`
     - _Requirements: 11.2_
-  - [ ]* 15.2 Write integration tests for `messageHistory` flow (real PostgreSQL via testcontainers)
+  - [x] 15.2 Write integration tests for `messageHistory` flow (real PostgreSQL via testcontainers)
     - Success path: messages returned in ascending sequence order with correct limit behavior
     - Authorization error path: non-member query returns `FORBIDDEN`
     - Cursor path: `before` parameter correctly filters messages
