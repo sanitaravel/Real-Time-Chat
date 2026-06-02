@@ -1,4 +1,4 @@
-// AI-generated: PasswordResolver — GraphQL mutation for requestPasswordReset
+// AI-generated: PasswordResolver — GraphQL mutations for requestPasswordReset and confirmPasswordReset
 import { Resolver, Mutation, Args, Context } from '@nestjs/graphql';
 import { UsePipes, ValidationPipe } from '@nestjs/common';
 import { Request } from 'express';
@@ -10,15 +10,13 @@ interface GqlContext {
 }
 
 /**
- * PasswordResolver exposes the `requestPasswordReset` GraphQL mutation.
+ * PasswordResolver exposes the `requestPasswordReset` and `confirmPasswordReset`
+ * GraphQL mutations.
  *
- * This mutation is intentionally unauthenticated — users request a reset
- * precisely because they cannot log in. The `JwtAuthGuard` is NOT applied.
+ * Both mutations are intentionally unauthenticated — users request or confirm
+ * a reset precisely because they cannot log in. The `JwtAuthGuard` is NOT applied.
  *
- * The client IP is extracted from the HTTP request context and forwarded to
- * `PasswordService` for rate-limit enforcement.
- *
- * Requirements: 13.1, 13.2, 13.3, 13.4, 13.9, 13.11
+ * Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11
  */
 @Resolver()
 @UsePipes(
@@ -69,5 +67,42 @@ export class PasswordResolver {
       '0.0.0.0';
 
     return this.passwordService.requestPasswordReset(email, ip);
+  }
+
+  /**
+   * Confirms a password reset using the token embedded in the reset email URL
+   * and a new password chosen by the user.
+   *
+   * This mutation is unauthenticated — no JWT is required.
+   *
+   * Validation order (Req 13.7):
+   * 1. New password length (8–72 chars) is checked BEFORE any database access.
+   * 2. The token is validated against stored bcrypt hashes.
+   *
+   * Returns the same error for expired, used, or non-existent tokens (Req 13.8).
+   * On success, the token is marked used immediately (Req 13.10).
+   *
+   * @param token - The plaintext reset token from the email link.
+   * @param newPassword - The user's desired new password (8–72 chars).
+   * @returns `true` on successful password reset.
+   * @throws GraphQLError `BAD_USER_INPUT` if the new password fails length validation.
+   * @throws GraphQLError `BAD_USER_INPUT` if the token is invalid, expired, or already used.
+   *
+   * Requirements: 13.5, 13.6, 13.7, 13.8, 13.9, 13.10
+   */
+  @Mutation(() => Boolean, {
+    description: [
+      'Confirm a password reset using a single-use token and a new password.',
+      'Returns true on success.',
+      'Returns BAD_USER_INPUT if the token is invalid, expired, or already used,',
+      'or if the new password does not meet length requirements (8–72 characters).',
+    ].join(' '),
+  })
+  async confirmPasswordReset(
+    @Args('token', { type: () => String }) token: string,
+    @Args('newPassword', { type: () => String }) newPassword: string,
+  ): Promise<boolean> {
+    // AI-generated: Delegate to PasswordService which enforces all validation and DB operations
+    return this.passwordService.confirmPasswordReset(token, newPassword);
   }
 }

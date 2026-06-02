@@ -70,7 +70,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Implement IP-based rate limiting (5 requests / 15-minute window) via Redis sorted set (`ratelimit:pwreset:{ip}`)
     - Dispatch reset email via `EmailModule` within 30 seconds; return error if Email_Service is unavailable
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.9, 13.11_
-  - [ ] 5.2 Implement `confirmPasswordReset` mutation with single-use token enforcement
+  - [x] 5.2 Implement `confirmPasswordReset` mutation with single-use token enforcement
     - Validate token against stored hash; check expiry and `used` flag; update password hash; mark token used
     - Return invalid-or-expired-token error for expired, used, or non-existent tokens
     - Validate new password length (8–72 chars) before any DB write

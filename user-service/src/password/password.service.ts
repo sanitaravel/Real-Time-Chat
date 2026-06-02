@@ -1,4 +1,4 @@
-// AI-generated: PasswordService — handles password-reset token lifecycle with rate limiting
+// AI-generated: PasswordService — handles password-reset token lifecycle with rate limiting and single-use confirmation
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -26,6 +26,12 @@ const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1_000;
 /** Maximum requests within the rate-limit window (per Req 13.9/13.11). */
 const RATE_LIMIT_MAX = 5;
 
+/** Minimum allowed length for a new password (Req 13.7). */
+const MIN_PASSWORD_LENGTH = 8;
+
+/** Maximum allowed length for a new password — bcrypt effective limit (Req 13.7). */
+const MAX_PASSWORD_LENGTH = 72;
+
 /**
  * PasswordService manages the password-reset lifecycle.
  *
@@ -35,8 +41,9 @@ const RATE_LIMIT_MAX = 5;
  * - bcrypt hashing of tokens before storage
  * - Invalidation of prior unexpired tokens
  * - Dispatch of reset email via `EmailService`
+ * - Single-use token confirmation with atomic password update
  *
- * Requirements: 13.1, 13.2, 13.3, 13.4, 13.9, 13.11
+ * Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11
  */
 @Injectable()
 export class PasswordService {
@@ -45,6 +52,8 @@ export class PasswordService {
   constructor(
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
+    @InjectRepository(ResetTokenEntity)
+    private readonly resetTokenRepository: Repository<ResetTokenEntity>,
     @Inject(REDIS_CLIENT)
     private readonly redis: Redis,
     private readonly emailService: EmailService,
@@ -184,6 +193,114 @@ export class PasswordService {
 
     this.logger.log(
       `Password reset token generated and email dispatched for user ${user.id}`,
+    );
+
+    return true;
+  }
+
+  /**
+   * Confirms a password reset using a plaintext token and a new password.
+   *
+   * Steps:
+   * 1. Validate `newPassword` length (8–72 chars) BEFORE any DB access.
+   * 2. Load all unexpired, unused `ResetTokenEntity` rows.
+   * 3. Use `bcrypt.compare` to find the one whose `tokenHash` matches the
+   *    provided plaintext token.
+   * 4. If no matching valid token is found → throw `invalid-or-expired-token` error.
+   * 5. Wrap the following in a single transaction (atomicity):
+   *    a. Hash the new password with bcrypt (cost ≥ 12).
+   *    b. Update `UserEntity.passwordHash` for the token's owner.
+   *    c. Mark the `ResetTokenEntity.used = true`.
+   * 6. Return `true` on success.
+   *
+   * The same generic error is returned for expired, used, and non-existent
+   * tokens to prevent information leakage (Req 13.8).
+   *
+   * @param token - The plaintext reset token received from the email URL.
+   * @param newPassword - The desired new password.
+   * @returns `true` on successful password update.
+   * @throws GraphQLError `BAD_USER_INPUT` if `newPassword` fails length validation.
+   * @throws GraphQLError `BAD_USER_INPUT` if the token is invalid, expired, or used.
+   *
+   * Requirements: 13.5, 13.6, 13.7, 13.8, 13.9, 13.10
+   */
+  async confirmPasswordReset(
+    token: string,
+    newPassword: string,
+  ): Promise<boolean> {
+    // AI-generated: Req 13.7 — validate new password length BEFORE any DB access
+    if (
+      newPassword.length < MIN_PASSWORD_LENGTH ||
+      newPassword.length > MAX_PASSWORD_LENGTH
+    ) {
+      throw new GraphQLError(
+        `New password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`,
+        {
+          extensions: { code: 'BAD_USER_INPUT' },
+        },
+      );
+    }
+
+    // AI-generated: Load all candidate tokens (unexpired + unused) for bcrypt comparison
+    // Since tokens are stored as bcrypt hashes we cannot query by plaintext value.
+    // Typically there is at most 1 active token per user (prior tokens are invalidated
+    // on new request), so scanning all active tokens is bounded in practice.
+    const candidateTokens = await this.resetTokenRepository
+      .createQueryBuilder('rt')
+      .where('rt.used = false')
+      .andWhere('rt.expires_at > NOW()')
+      .getMany();
+
+    // AI-generated: Find the matching token via bcrypt.compare
+    let matchingToken: ResetTokenEntity | null = null;
+    for (const candidate of candidateTokens) {
+      const isMatch = await bcrypt.compare(token, candidate.tokenHash);
+      if (isMatch) {
+        matchingToken = candidate;
+        break;
+      }
+    }
+
+    // Req 13.6, 13.8 — identical error for expired, used, or non-existent tokens
+    if (matchingToken === null) {
+      this.logger.warn(
+        'confirmPasswordReset: no matching valid token found (invalid, expired, or already used)',
+      );
+      throw new GraphQLError(
+        'The password reset token is invalid or has expired.',
+        {
+          extensions: { code: 'BAD_USER_INPUT' },
+        },
+      );
+    }
+
+    // AI-generated: Atomic transaction — update password hash and mark token used (Req 13.5, 13.10)
+    const tokenId = matchingToken.id;
+    const userId = matchingToken.userId;
+
+    await this.dataSource.transaction(async (manager) => {
+      // Hash the new password (cost ≥ 12)
+      const newPasswordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+
+      // Update the user's password hash
+      await manager
+        .createQueryBuilder()
+        .update(UserEntity)
+        .set({ passwordHash: newPasswordHash })
+        .where('id = :userId', { userId })
+        .execute();
+
+      // Mark the token as used (single-use enforcement — Req 13.10)
+      await manager
+        .createQueryBuilder()
+        .update(ResetTokenEntity)
+        .set({ used: true })
+        .where('id = :tokenId', { tokenId })
+        .execute();
+    });
+
+    this.logger.log(
+      `Password successfully reset for user ${userId} via token ${tokenId}`,
     );
 
     return true;
