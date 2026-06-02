@@ -85,7 +85,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 13.12, 13.13, 13.14, 13.15, 13.16, 13.17, 13.18_
 
 - [ ] 6. Implement User Service — AccountDeletion and FileModule
-  - [ ] 6.1 Implement `deleteAccount` mutation
+  - [x] 6.1 Implement `deleteAccount` mutation
     - Verify current password; permanently delete `UserEntity`; add userId to Redis denylist (`denylist:{userId}`)
     - Publish a `user:deleted:{userId}` event on Redis so Chat_Service can react
     - Return authentication error on wrong password; return auth error if no valid JWT

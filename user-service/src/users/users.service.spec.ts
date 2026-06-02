@@ -1,4 +1,4 @@
-// AI-generated: Unit tests for UsersService — registration, login, and profile query validation
+// AI-generated: Unit tests for UsersService — registration, login, profile query validation, and account deletion
 import 'reflect-metadata';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -7,6 +7,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { GraphQLError } from 'graphql';
 import { SelectQueryBuilder } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import * as fc from 'fast-check';
@@ -18,6 +19,8 @@ import { AuthService } from '../auth/auth.service';
 import { FileService } from '../file/file.service';
 import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
+import { DeleteAccountInput } from './dto/delete-account.input';
+import { REDIS_CLIENT } from '../auth/redis.provider';
 import {
   MaxCodepointsConstraint,
   NoNullBytesConstraint,
@@ -71,9 +74,11 @@ describe('UsersService', () => {
     create: jest.Mock;
     save: jest.Mock;
     findOne: jest.Mock;
+    remove: jest.Mock;
   };
-  let mockAuthService: { signToken: jest.Mock };
+  let mockAuthService: { signToken: jest.Mock; revokeUser: jest.Mock };
   let mockFileService: { storeAvatar: jest.Mock };
+  let mockRedis: { publish: jest.Mock };
 
   beforeEach(async () => {
     // QueryBuilder mock — returns null by default (no existing user)
@@ -87,14 +92,21 @@ describe('UsersService', () => {
       create: jest.fn(),
       save: jest.fn(),
       findOne: jest.fn().mockResolvedValue(null),
+      remove: jest.fn().mockResolvedValue(undefined),
     };
 
     mockAuthService = {
       signToken: jest.fn().mockReturnValue('signed.jwt.token'),
+      revokeUser: jest.fn().mockResolvedValue(undefined),
     };
 
     mockFileService = {
       storeAvatar: jest.fn().mockResolvedValue('https://example.com/avatar.png'),
+    };
+
+    // AI-generated: mock Redis client with publish for deleteAccount tests
+    mockRedis = {
+      publish: jest.fn().mockResolvedValue(1),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -103,6 +115,7 @@ describe('UsersService', () => {
         { provide: getRepositoryToken(UserEntity), useValue: mockRepo },
         { provide: AuthService, useValue: mockAuthService },
         { provide: FileService, useValue: mockFileService },
+        { provide: REDIS_CLIENT, useValue: mockRedis },
       ],
     }).compile();
 
@@ -1159,6 +1172,205 @@ describe('UsersService', () => {
           const saveCall = mockRepo.save.mock.calls[0][0] as UserEntity;
           expect(saveCall.avatarUrl).toBe(avatarUrl);
         });
+      });
+    });
+  });
+
+  // ── deleteAccount ──────────────────────────────────────────────────────────
+
+  // AI-generated: Unit tests for deleteAccount — Requirements 14.1–14.5
+  describe('deleteAccount', () => {
+    /** Builds a DeleteAccountInput. */
+    function makeDeleteInput(password = 'Password1!'): DeleteAccountInput {
+      const input = new DeleteAccountInput();
+      input.password = password;
+      return input;
+    }
+
+    // ── Requirement 14.1: successful deletion ─────────────────────────────
+
+    describe('successful deletion with correct password (Req 14.1)', () => {
+      it('returns true on successful account deletion', async () => {
+        const plainPassword = 'Password1!';
+        const hash = await bcrypt.hash(plainPassword, 12);
+        const user = makeUser({ passwordHash: hash });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        const result = await service.deleteAccount(user.id, makeDeleteInput(plainPassword));
+
+        expect(result).toBe(true);
+      });
+
+      it('calls repository.remove to permanently delete the UserEntity (Req 14.1)', async () => {
+        const plainPassword = 'Password1!';
+        const hash = await bcrypt.hash(plainPassword, 12);
+        const user = makeUser({ passwordHash: hash });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        await service.deleteAccount(user.id, makeDeleteInput(plainPassword));
+
+        expect(mockRepo.remove).toHaveBeenCalledWith(user);
+      });
+
+      it('calls authService.revokeUser to add userId to denylist (Req 14.1, 14.5)', async () => {
+        const plainPassword = 'Password1!';
+        const hash = await bcrypt.hash(plainPassword, 12);
+        const user = makeUser({ passwordHash: hash });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        await service.deleteAccount(user.id, makeDeleteInput(plainPassword));
+
+        expect(mockAuthService.revokeUser).toHaveBeenCalledWith(user.id);
+      });
+
+      it('publishes user:deleted:{userId} event on Redis (Req 14.4)', async () => {
+        const plainPassword = 'Password1!';
+        const hash = await bcrypt.hash(plainPassword, 12);
+        const user = makeUser({ passwordHash: hash });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        await service.deleteAccount(user.id, makeDeleteInput(plainPassword));
+
+        expect(mockRedis.publish).toHaveBeenCalledWith(
+          `user:deleted:${user.id}`,
+          user.id,
+        );
+      });
+
+      it('publishes the event AFTER deleting the user and adding to denylist', async () => {
+        const callOrder: string[] = [];
+        const plainPassword = 'Password1!';
+        const hash = await bcrypt.hash(plainPassword, 12);
+        const user = makeUser({ passwordHash: hash });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+        mockRepo.remove = jest.fn().mockImplementation(() => { callOrder.push('remove'); return Promise.resolve(); });
+        mockAuthService.revokeUser = jest.fn().mockImplementation(() => { callOrder.push('revokeUser'); return Promise.resolve(); });
+        mockRedis.publish = jest.fn().mockImplementation(() => { callOrder.push('publish'); return Promise.resolve(1); });
+
+        await service.deleteAccount(user.id, makeDeleteInput(plainPassword));
+
+        expect(callOrder).toEqual(['remove', 'revokeUser', 'publish']);
+      });
+    });
+
+    // ── Requirement 14.2: wrong password ──────────────────────────────────
+
+    describe('wrong password rejection (Req 14.2)', () => {
+      it('throws GraphQLError with UNAUTHENTICATED code when password is incorrect', async () => {
+        const hash = await bcrypt.hash('CorrectPassword1!', 12);
+        const user = makeUser({ passwordHash: hash });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        await expect(
+          service.deleteAccount(user.id, makeDeleteInput('WrongPassword1!')),
+        ).rejects.toThrow(GraphQLError);
+      });
+
+      it('includes UNAUTHENTICATED code in the error when password is wrong', async () => {
+        const hash = await bcrypt.hash('CorrectPassword1!', 12);
+        const user = makeUser({ passwordHash: hash });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        let error: GraphQLError | undefined;
+        try {
+          await service.deleteAccount(user.id, makeDeleteInput('WrongPassword1!'));
+        } catch (err) {
+          error = err as GraphQLError;
+        }
+
+        expect(error).toBeDefined();
+        expect((error!.extensions as Record<string, unknown>)['code']).toBe('UNAUTHENTICATED');
+      });
+
+      it('does NOT call repository.remove when password is wrong (Req 14.2)', async () => {
+        const hash = await bcrypt.hash('CorrectPassword1!', 12);
+        const user = makeUser({ passwordHash: hash });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        await expect(
+          service.deleteAccount(user.id, makeDeleteInput('WrongPassword1!')),
+        ).rejects.toThrow(GraphQLError);
+
+        expect(mockRepo.remove).not.toHaveBeenCalled();
+      });
+
+      it('does NOT add user to denylist when password is wrong', async () => {
+        const hash = await bcrypt.hash('CorrectPassword1!', 12);
+        const user = makeUser({ passwordHash: hash });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        await expect(
+          service.deleteAccount(user.id, makeDeleteInput('WrongPassword1!')),
+        ).rejects.toThrow(GraphQLError);
+
+        expect(mockAuthService.revokeUser).not.toHaveBeenCalled();
+      });
+
+      it('does NOT publish Redis event when password is wrong (Req 14.2)', async () => {
+        const hash = await bcrypt.hash('CorrectPassword1!', 12);
+        const user = makeUser({ passwordHash: hash });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        await expect(
+          service.deleteAccount(user.id, makeDeleteInput('WrongPassword1!')),
+        ).rejects.toThrow(GraphQLError);
+
+        expect(mockRedis.publish).not.toHaveBeenCalled();
+      });
+    });
+
+    // ── Requirement 14.3: user not found → auth error ─────────────────────
+
+    describe('user not found (Req 14.3)', () => {
+      it('throws GraphQLError with UNAUTHENTICATED code when user does not exist', async () => {
+        mockRepo.findOne = jest.fn().mockResolvedValue(null);
+
+        await expect(
+          service.deleteAccount('nonexistent-id', makeDeleteInput()),
+        ).rejects.toThrow(GraphQLError);
+      });
+
+      it('includes UNAUTHENTICATED code when user is not found', async () => {
+        mockRepo.findOne = jest.fn().mockResolvedValue(null);
+
+        let error: GraphQLError | undefined;
+        try {
+          await service.deleteAccount('nonexistent-id', makeDeleteInput());
+        } catch (err) {
+          error = err as GraphQLError;
+        }
+
+        expect(error).toBeDefined();
+        expect((error!.extensions as Record<string, unknown>)['code']).toBe('UNAUTHENTICATED');
+      });
+
+      it('does NOT call repository.remove when user is not found', async () => {
+        mockRepo.findOne = jest.fn().mockResolvedValue(null);
+
+        await expect(
+          service.deleteAccount('nonexistent-id', makeDeleteInput()),
+        ).rejects.toThrow();
+
+        expect(mockRepo.remove).not.toHaveBeenCalled();
+      });
+    });
+
+    // ── Requirement 14.4: Redis event channel format ──────────────────────
+
+    describe('Redis event publishing (Req 14.4)', () => {
+      it('publishes to channel "user:deleted:{userId}" where userId matches the authenticated user', async () => {
+        const specificId = 'aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb';
+        const plainPassword = 'Password1!';
+        const hash = await bcrypt.hash(plainPassword, 12);
+        const user = makeUser({ id: specificId, passwordHash: hash });
+        mockRepo.findOne = jest.fn().mockResolvedValue(user);
+
+        await service.deleteAccount(specificId, makeDeleteInput(plainPassword));
+
+        expect(mockRedis.publish).toHaveBeenCalledWith(
+          `user:deleted:${specificId}`,
+          specificId,
+        );
       });
     });
   });

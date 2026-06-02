@@ -1,4 +1,4 @@
-// AI-generated: UsersResolver — GraphQL mutations for register, login, and updateProfile; queries for user profile
+// AI-generated: UsersResolver — GraphQL mutations for register, login, updateProfile, deleteAccount; queries for user profile
 import { Resolver, Mutation, Query, Args } from '@nestjs/graphql';
 import { UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
 import { UsersService } from './users.service';
@@ -7,6 +7,7 @@ import { UserModel } from './models/user.model';
 import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
 import { UpdateProfileInput } from './dto/update-profile.input';
+import { DeleteAccountInput } from './dto/delete-account.input';
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtPayload } from '@real-time-chat/shared';
@@ -26,7 +27,7 @@ import { JwtPayload } from '@real-time-chat/shared';
  * - Not found → `NOT_FOUND` (via NestJS `NotFoundException`)
  * - Missing/invalid JWT → `UNAUTHENTICATED` (via `JwtAuthGuard`)
  *
- * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6–3.16
+ * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6–3.16, 14.1–14.5
  */
 @Resolver()
 @UsePipes(
@@ -98,6 +99,35 @@ export class UsersResolver {
     @Args('input') input: UpdateProfileInput,
   ): Promise<UserModel> {
     return this.usersService.updateProfile(currentUser.sub, input);
+  }
+
+  /**
+   * Permanently deletes the authenticated user's account.
+   *
+   * Verifies the provided password before deletion. The user ID is derived
+   * exclusively from the JWT — no userId argument is accepted.
+   *
+   * On success:
+   * - The UserEntity is permanently removed from the database.
+   * - The userId is added to the Redis denylist (future JWTs are rejected).
+   * - A `user:deleted:{userId}` event is published on Redis for Chat_Service.
+   *
+   * @param currentUser - The authenticated user's JWT payload.
+   * @param input - Contains the current password for verification.
+   * @returns `true` on successful account deletion.
+   *
+   * Requirements: 14.1, 14.2, 14.3, 14.4, 14.5
+   */
+  @UseGuards(JwtAuthGuard)
+  @Mutation(() => Boolean, {
+    description:
+      'Permanently delete the authenticated user account. Requires the current password. Returns true on success.',
+  })
+  async deleteAccount(
+    @CurrentUser() currentUser: JwtPayload,
+    @Args('input') input: DeleteAccountInput,
+  ): Promise<boolean> {
+    return this.usersService.deleteAccount(currentUser.sub, input);
   }
 
   /**

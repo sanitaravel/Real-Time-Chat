@@ -1,4 +1,4 @@
-// AI-generated: UsersService — registration, login, user lookup, and profile update
+// AI-generated: UsersService — registration, login, user lookup, profile update, and account deletion
 import {
   Injectable,
   ConflictException,
@@ -6,10 +6,13 @@ import {
   NotFoundException,
   BadRequestException,
   Logger,
+  Inject,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { GraphQLError } from 'graphql';
+import Redis from 'ioredis';
 import { UserEntity } from './entities/user.entity';
 import { AuthService } from '../auth/auth.service';
 import { FileService } from '../file/file.service';
@@ -18,6 +21,9 @@ import { UserModel } from './models/user.model';
 import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
 import { UpdateProfileInput } from './dto/update-profile.input';
+import { DeleteAccountInput } from './dto/delete-account.input';
+import { REDIS_CLIENT } from '../auth/redis.provider';
+import { REDIS_USER_DELETED_CHANNEL_PREFIX } from '@real-time-chat/shared';
 
 /** bcrypt cost factor — must be ≥ 12 per security guidelines. */
 const BCRYPT_ROUNDS = 12;
@@ -29,7 +35,7 @@ const BCRYPT_ROUNDS = 12;
  * Passwords are hashed with bcrypt (cost factor {@link BCRYPT_ROUNDS}) before storage.
  * Plaintext passwords are never persisted or logged.
  *
- * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 3.6–3.16
+ * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 3.6–3.16, 14.1–14.5
  */
 @Injectable()
 export class UsersService {
@@ -40,6 +46,7 @@ export class UsersService {
     private readonly userRepository: Repository<UserEntity>,
     private readonly authService: AuthService,
     private readonly fileService: FileService,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
   /**
@@ -276,5 +283,59 @@ export class UsersService {
     this.logger.log(`Profile updated for user: ${savedUser.id}`);
 
     return this.toUserModel(savedUser);
+  }
+
+  /**
+   * Permanently deletes the authenticated user's account.
+   *
+   * Steps:
+   * 1. Load the user by `userId` (derived from JWT).
+   *    Throw `UNAUTHENTICATED` if the user no longer exists (defensive — concurrent deletion).
+   * 2. Verify `password` against the stored bcrypt hash.
+   *    Throw `UNAUTHENTICATED` on mismatch (do not reveal which field is wrong).
+   * 3. Delete the `UserEntity` from the database.
+   * 4. Add `userId` to the Redis denylist so future JWTs are rejected.
+   * 5. Publish `user:deleted:{userId}` event to Redis so Chat_Service can react.
+   * 6. Return `true` on success.
+   *
+   * @param userId - The authenticated user's UUID (from JWT subject).
+   * @param input - Contains the current password for verification.
+   * @returns `true` on successful account deletion.
+   * @throws GraphQLError `UNAUTHENTICATED` if password is incorrect or user not found.
+   *
+   * Requirements: 14.1, 14.2, 14.3, 14.4, 14.5
+   */
+  async deleteAccount(userId: string, input: DeleteAccountInput): Promise<boolean> {
+    // AI-generated: Step 1 — load the user; treat not-found as UNAUTHENTICATED (no existence leakage)
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      // Req 14.2 / 14.3 — generic auth error; do not reveal whether user existed
+      throw new GraphQLError('Authentication failed.', {
+        extensions: { code: 'UNAUTHENTICATED' },
+      });
+    }
+
+    // AI-generated: Step 2 — verify current password against stored bcrypt hash
+    const passwordMatches = await bcrypt.compare(input.password, user.passwordHash);
+    if (!passwordMatches) {
+      // Req 14.2 — wrong password: return UNAUTHENTICATED without deleting anything
+      throw new GraphQLError('Authentication failed.', {
+        extensions: { code: 'UNAUTHENTICATED' },
+      });
+    }
+
+    // AI-generated: Step 3 — permanently delete the UserEntity (Req 14.1)
+    await this.userRepository.remove(user);
+    this.logger.log(`User account permanently deleted: ${userId}`);
+
+    // AI-generated: Step 4 — add userId to Redis denylist (Req 14.1, 14.5)
+    await this.authService.revokeUser(userId);
+
+    // AI-generated: Step 5 — publish user:deleted:{userId} event so Chat_Service can react (Req 14.4)
+    const channel = `${REDIS_USER_DELETED_CHANNEL_PREFIX}:${userId}`;
+    await this.redis.publish(channel, userId);
+    this.logger.log(`Published ${channel} event to Redis`);
+
+    return true;
   }
 }
