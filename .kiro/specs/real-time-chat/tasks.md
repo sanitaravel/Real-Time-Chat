@@ -160,11 +160,11 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Default limit 100; accept `limit` in [1, 100]; reject limit outside range with validation error
     - Apply `before` cursor: return only messages with `sequence_number < before`
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
-  - [ ]* 11.5 Write property test for message history ordering and limit (Property 3)
+  - [x] 11.5 Write property test for message history ordering and limit (Property 3)
     - **Property 3: Message History Ordering and Limit**
     - **Validates: Requirements 7.1, 7.2**
     - For any room and any valid limit in [1, 100], returned messages are in strictly ascending sequence order and count ≤ limit
-  - [ ]* 11.6 Write property test for message history cursor filtering (Property 4)
+  - [x] 11.6 Write property test for message history cursor filtering (Property 4)
     - **Property 4: Message History Cursor Filtering**
     - **Validates: Requirements 7.4**
     - For any room and any `before` cursor, every returned message has sequence_number strictly less than the cursor

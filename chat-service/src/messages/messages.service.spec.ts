@@ -834,3 +834,401 @@ describe('MessageHistoryArgs validation', () => {
     expect(roomIdErrors.length).toBeGreaterThan(0);
   });
 });
+
+
+// Feature: real-time-chat, Property 3: Message History Ordering and Limit
+// Validates: Requirements 7.1, 7.2
+
+describe('Property 3: Message History Ordering and Limit', () => {
+  /**
+   * For any room containing messages and any valid limit in [1, 100],
+   * returned messages are in strictly ascending sequence order and count ≤ limit.
+   *
+   * Validates: Requirements 7.1, 7.2
+   */
+
+  let service: MessagesService;
+  let mockDataSource: Partial<DataSource>;
+  let mockMembershipRepo: { findOne: jest.Mock };
+  let mockMessageRepo: { createQueryBuilder: jest.Mock };
+
+  beforeEach(async () => {
+    mockMembershipRepo = {
+      findOne: jest.fn(),
+    };
+
+    mockDataSource = {
+      getRepository: jest.fn().mockReturnValue(mockMembershipRepo),
+      transaction: jest.fn(),
+    };
+
+    mockMessageRepo = {
+      createQueryBuilder: jest.fn(),
+    };
+
+    const mockRedisClient = {
+      publish: jest.fn(),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        MessagesService,
+        { provide: DataSource, useValue: mockDataSource },
+        { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
+        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+      ],
+    }).compile();
+
+    service = module.get<MessagesService>(MessagesService);
+  });
+
+  fc.configureGlobal({ numRuns: 100, verbose: true });
+
+  /**
+   * Arbitrary for a sorted array of message entities with distinct, ascending
+   * sequence numbers and a size up to maxMessages.
+   */
+  const messageEntitiesArb = (maxMessages: number) =>
+    fc
+      .uniqueArray(fc.integer({ min: 1, max: 10000 }), {
+        minLength: 0,
+        maxLength: maxMessages,
+      })
+      .map((seqNumbers) =>
+        seqNumbers.sort((a, b) => a - b).map((seq, idx) => ({
+          id: `msg-${idx}`,
+          roomId: '11111111-1111-1111-1111-111111111111',
+          senderId: '22222222-2222-2222-2222-222222222222',
+          text: `Message ${seq}`,
+          sequenceNumber: String(seq),
+          createdAt: new Date('2024-01-01T00:00:00Z'),
+        })),
+      );
+
+  fcIt.prop(
+    [
+      messageEntitiesArb(150),
+      fc.integer({ min: 1, max: 100 }),
+    ],
+    { numRuns: 100 },
+  )(
+    'returned messages are in strictly ascending sequence order and count is at most limit',
+    async (allMessages, limit) => {
+      const roomId = '11111111-1111-1111-1111-111111111111';
+      const userId = '22222222-2222-2222-2222-222222222222';
+
+      // User is a member
+      mockMembershipRepo.findOne.mockResolvedValue({ roomId, userId });
+
+      // The repository simulates what TypeORM would do: ORDER BY ASC + TAKE limit
+      // We replicate the DB behaviour in the mock to keep the test focused on
+      // the service's contract (ordering and limit enforcement).
+      const expectedEntities = allMessages.slice(0, limit);
+
+      const mockGetMany = jest.fn().mockResolvedValue(expectedEntities);
+      const mockTake = jest.fn().mockReturnValue({ andWhere: jest.fn().mockReturnThis(), getMany: mockGetMany });
+      const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
+      const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
+
+      mockMessageRepo.createQueryBuilder.mockReturnValue({
+        where: mockWhere,
+      });
+
+      const result = await service.getMessageHistory(userId, { roomId, limit });
+
+      // Property assertion 1: count ≤ limit
+      expect(result.length).toBeLessThanOrEqual(limit);
+
+      // Property assertion 2: strictly ascending sequence order
+      for (let i = 1; i < result.length; i++) {
+        expect(result[i].sequenceNumber).toBeGreaterThan(result[i - 1].sequenceNumber);
+      }
+
+      // Property assertion 3: the take call was made with the correct limit
+      expect(mockTake).toHaveBeenCalledWith(limit);
+    },
+  );
+
+  fcIt.prop(
+    [
+      messageEntitiesArb(200),
+    ],
+    { numRuns: 100 },
+  )(
+    'with default limit (100), returned messages are in strictly ascending order and count is at most 100',
+    async (allMessages) => {
+      const roomId = '11111111-1111-1111-1111-111111111111';
+      const userId = '22222222-2222-2222-2222-222222222222';
+
+      mockMembershipRepo.findOne.mockResolvedValue({ roomId, userId });
+
+      const defaultLimit = 100;
+      const expectedEntities = allMessages.slice(0, defaultLimit);
+
+      const mockGetMany = jest.fn().mockResolvedValue(expectedEntities);
+      const mockTake = jest.fn().mockReturnValue({ andWhere: jest.fn().mockReturnThis(), getMany: mockGetMany });
+      const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
+      const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
+
+      mockMessageRepo.createQueryBuilder.mockReturnValue({
+        where: mockWhere,
+      });
+
+      // No limit specified — service defaults to 100
+      const result = await service.getMessageHistory(userId, { roomId });
+
+      // Property assertion 1: count ≤ 100
+      expect(result.length).toBeLessThanOrEqual(defaultLimit);
+
+      // Property assertion 2: strictly ascending sequence order
+      for (let i = 1; i < result.length; i++) {
+        expect(result[i].sequenceNumber).toBeGreaterThan(result[i - 1].sequenceNumber);
+      }
+
+      // Property assertion 3: default limit used
+      expect(mockTake).toHaveBeenCalledWith(defaultLimit);
+    },
+  );
+
+  afterAll(() => {
+    fc.configureGlobal({});
+  });
+});
+
+
+// Feature: real-time-chat, Property 4: Message History Cursor Filtering
+// Validates: Requirements 7.4
+
+describe('Property 4: Message History Cursor Filtering', () => {
+  /**
+   * For any room and any `before` cursor, every returned message has
+   * sequence_number strictly less than the cursor.
+   *
+   * The mock simulates the database behaviour: only messages with
+   * sequence_number < before are returned. The property assertion verifies
+   * the service's contract that every message in the result set satisfies
+   * the cursor constraint.
+   *
+   * Validates: Requirements 7.4
+   */
+
+  let service: MessagesService;
+  let mockDataSource: Partial<DataSource>;
+  let mockMembershipRepo: { findOne: jest.Mock };
+  let mockMessageRepo: { createQueryBuilder: jest.Mock };
+
+  beforeEach(async () => {
+    mockMembershipRepo = {
+      findOne: jest.fn(),
+    };
+
+    mockDataSource = {
+      getRepository: jest.fn().mockReturnValue(mockMembershipRepo),
+      transaction: jest.fn(),
+    };
+
+    mockMessageRepo = {
+      createQueryBuilder: jest.fn(),
+    };
+
+    const mockRedisClient = {
+      publish: jest.fn(),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        MessagesService,
+        { provide: DataSource, useValue: mockDataSource },
+        { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
+        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+      ],
+    }).compile();
+
+    service = module.get<MessagesService>(MessagesService);
+  });
+
+  fc.configureGlobal({ numRuns: 100, verbose: true });
+
+  /**
+   * Arbitrary for a sorted array of message entities with distinct, ascending
+   * sequence numbers.
+   */
+  const messageEntitiesArb = (maxMessages: number) =>
+    fc
+      .uniqueArray(fc.integer({ min: 1, max: 10000 }), {
+        minLength: 1,
+        maxLength: maxMessages,
+      })
+      .map((seqNumbers) =>
+        seqNumbers.sort((a, b) => a - b).map((seq, idx) => ({
+          id: `msg-${idx}`,
+          roomId: '11111111-1111-1111-1111-111111111111',
+          senderId: '22222222-2222-2222-2222-222222222222',
+          text: `Message ${seq}`,
+          sequenceNumber: String(seq),
+          createdAt: new Date('2024-01-01T00:00:00Z'),
+        })),
+      );
+
+  fcIt.prop(
+    [
+      messageEntitiesArb(150),
+      fc.integer({ min: 1, max: 10001 }),
+      fc.integer({ min: 1, max: 100 }),
+    ],
+    { numRuns: 100 },
+  )(
+    'every returned message has sequence_number strictly less than the before cursor',
+    async (allMessages, before, limit) => {
+      const roomId = '11111111-1111-1111-1111-111111111111';
+      const userId = '22222222-2222-2222-2222-222222222222';
+
+      // User is a member
+      mockMembershipRepo.findOne.mockResolvedValue({ roomId, userId });
+
+      // Simulate DB filtering: only messages with seq < before, ordered ASC, limited
+      const filteredMessages = allMessages
+        .filter((m) => parseInt(m.sequenceNumber, 10) < before)
+        .slice(0, limit);
+
+      const mockGetMany = jest.fn().mockResolvedValue(filteredMessages);
+      const mockAndWhere = jest.fn().mockReturnValue({ getMany: mockGetMany });
+      const mockTake = jest.fn().mockReturnValue({
+        andWhere: mockAndWhere,
+        getMany: mockGetMany,
+      });
+      const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
+      const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
+
+      mockMessageRepo.createQueryBuilder.mockReturnValue({
+        where: mockWhere,
+      });
+
+      const result = await service.getMessageHistory(userId, { roomId, limit, before });
+
+      // Property assertion: every returned message has sequence_number < before
+      for (const message of result) {
+        expect(message.sequenceNumber).toBeLessThan(before);
+      }
+
+      // Additional assertion: results are still in ascending order
+      for (let i = 1; i < result.length; i++) {
+        expect(result[i].sequenceNumber).toBeGreaterThan(result[i - 1].sequenceNumber);
+      }
+
+      // Additional assertion: count ≤ limit
+      expect(result.length).toBeLessThanOrEqual(limit);
+
+      // Verify the andWhere was called with the correct cursor parameter
+      expect(mockAndWhere).toHaveBeenCalledWith(
+        'message.sequence_number < :before',
+        { before },
+      );
+    },
+  );
+
+  fcIt.prop(
+    [
+      messageEntitiesArb(100),
+      fc.integer({ min: 1, max: 10001 }),
+    ],
+    { numRuns: 100 },
+  )(
+    'with default limit and a before cursor, every returned message satisfies the cursor constraint',
+    async (allMessages, before) => {
+      const roomId = '11111111-1111-1111-1111-111111111111';
+      const userId = '22222222-2222-2222-2222-222222222222';
+      const defaultLimit = 100;
+
+      // User is a member
+      mockMembershipRepo.findOne.mockResolvedValue({ roomId, userId });
+
+      // Simulate DB filtering: only messages with seq < before, ordered ASC, default limit
+      const filteredMessages = allMessages
+        .filter((m) => parseInt(m.sequenceNumber, 10) < before)
+        .slice(0, defaultLimit);
+
+      const mockGetMany = jest.fn().mockResolvedValue(filteredMessages);
+      const mockAndWhere = jest.fn().mockReturnValue({ getMany: mockGetMany });
+      const mockTake = jest.fn().mockReturnValue({
+        andWhere: mockAndWhere,
+        getMany: mockGetMany,
+      });
+      const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
+      const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
+
+      mockMessageRepo.createQueryBuilder.mockReturnValue({
+        where: mockWhere,
+      });
+
+      const result = await service.getMessageHistory(userId, { roomId, before });
+
+      // Property assertion: every returned message has sequence_number < before
+      for (const message of result) {
+        expect(message.sequenceNumber).toBeLessThan(before);
+      }
+
+      // Additional assertion: results are in ascending order
+      for (let i = 1; i < result.length; i++) {
+        expect(result[i].sequenceNumber).toBeGreaterThan(result[i - 1].sequenceNumber);
+      }
+
+      // Additional assertion: count ≤ defaultLimit
+      expect(result.length).toBeLessThanOrEqual(defaultLimit);
+
+      // Verify the default limit was applied
+      expect(mockTake).toHaveBeenCalledWith(defaultLimit);
+    },
+  );
+
+  fcIt.prop(
+    [
+      messageEntitiesArb(50),
+    ],
+    { numRuns: 100 },
+  )(
+    'when before cursor is less than or equal to the minimum sequence number, no messages are returned',
+    async (allMessages) => {
+      const roomId = '11111111-1111-1111-1111-111111111111';
+      const userId = '22222222-2222-2222-2222-222222222222';
+
+      // Use a cursor <= the smallest sequence number in the set
+      const minSeq = Math.min(...allMessages.map((m) => parseInt(m.sequenceNumber, 10)));
+      const before = minSeq; // cursor equals min, so no message should pass the < filter
+
+      // User is a member
+      mockMembershipRepo.findOne.mockResolvedValue({ roomId, userId });
+
+      // No messages pass the filter since all seq >= before
+      const filteredMessages: typeof allMessages = [];
+
+      const mockGetMany = jest.fn().mockResolvedValue(filteredMessages);
+      const mockAndWhere = jest.fn().mockReturnValue({ getMany: mockGetMany });
+      const mockTake = jest.fn().mockReturnValue({
+        andWhere: mockAndWhere,
+        getMany: mockGetMany,
+      });
+      const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
+      const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
+
+      mockMessageRepo.createQueryBuilder.mockReturnValue({
+        where: mockWhere,
+      });
+
+      const result = await service.getMessageHistory(userId, { roomId, before });
+
+      // Property assertion: no messages returned
+      expect(result).toHaveLength(0);
+
+      // Verify the andWhere was called with the cursor
+      expect(mockAndWhere).toHaveBeenCalledWith(
+        'message.sequence_number < :before',
+        { before },
+      );
+    },
+  );
+
+  afterAll(() => {
+    fc.configureGlobal({});
+  });
+});
