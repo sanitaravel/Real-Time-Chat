@@ -84,18 +84,18 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Derive target user from JWT only; return not-found error if user no longer exists
     - _Requirements: 13.12, 13.13, 13.14, 13.15, 13.16, 13.17, 13.18_
 
-- [ ] 6. Implement User Service — AccountDeletion and FileModule
+- [x] 6. Implement User Service — AccountDeletion and FileModule
   - [x] 6.1 Implement `deleteAccount` mutation
     - Verify current password; permanently delete `UserEntity`; add userId to Redis denylist (`denylist:{userId}`)
     - Publish a `user:deleted:{userId}` event on Redis so Chat_Service can react
     - Return authentication error on wrong password; return auth error if no valid JWT
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5_
-  - [ ] 6.2 Implement `FileModule` for avatar upload (JPEG/PNG/GIF, ≤ 5 MB)
+  - [x] 6.2 Implement `FileModule` for avatar upload (JPEG/PNG/GIF, ≤ 5 MB)
     - Validate MIME type and file size; store file (local filesystem in dev); return resolvable absolute URL
     - Return error without persisting partial state if storage backend fails
     - _Requirements: 3.10, 3.12, 3.16_
 
-- [ ] 7. Checkpoint — User Service
+- [x] 7. Checkpoint — User Service
   - Ensure all User Service tests pass, ask the user if questions arise.
 
 - [x] 8. Implement Chat Service — database layer

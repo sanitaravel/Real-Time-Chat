@@ -1,15 +1,18 @@
-// AI-generated: Root AppModule wiring TypeORM, ConfigModule with Joi validation, AuthModule, and GraphQL
+// AI-generated: Root AppModule wiring TypeORM, ConfigModule with Joi validation, AuthModule, GraphQL, and ServeStaticModule
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { ServeStaticModule } from '@nestjs/serve-static';
 import * as Joi from 'joi';
+import * as path from 'path';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { UsersModule } from './users/users.module';
 import { PasswordModule } from './password/password.module';
 import { AuthModule } from './auth/auth.module';
+import { FileModule } from './file/file.module';
 import { UserEntity } from './users/entities/user.entity';
 import { ResetTokenEntity } from './password/entities/reset-token.entity';
 /**
@@ -87,7 +90,19 @@ import { ResetTokenEntity } from './password/entities/reset-token.entity';
       }),
     }),
 
+    // AI-generated: Serve the uploads/ directory so avatar URLs are resolvable (Req 3.10, 3.16)
+    ServeStaticModule.forRoot({
+      // Serve files from <cwd>/uploads/ at the HTTP path /uploads
+      rootPath: path.resolve(process.cwd(), 'uploads'),
+      serveRoot: '/uploads',
+      // Do not fall back to index.html for missing files
+      serveStaticOptions: {
+        fallthrough: false,
+      },
+    }),
+
     AuthModule,
+    FileModule,
     UsersModule,
     PasswordModule,
   ],

@@ -1,4 +1,4 @@
-// AI-generated: FileService stub — local filesystem avatar storage with MIME/size validation
+// AI-generated: FileService — local filesystem avatar storage with MIME/size validation and cleanup on failure
 import {
   Injectable,
   BadRequestException,
@@ -26,53 +26,63 @@ const MIME_TO_EXT: Record<string, string> = {
 };
 
 /**
- * FileService handles avatar file storage.
+ * FileService handles avatar file storage on the local filesystem.
  *
- * This is a stub implementation that stores files on the local filesystem
- * under the `uploads/` directory and returns an absolute URL pointing to
- * `http://localhost:PORT/uploads/<filename>`.
+ * Files are stored under `<cwd>/uploads/avatars/` using a UUID-based filename
+ * that preserves the original extension. The returned URL is an absolute
+ * `http://localhost:{PORT}/uploads/avatars/{filename}` that is resolvable
+ * because `ServeStaticModule` exposes the `uploads/` directory.
  *
  * Validates:
- * - MIME type must be JPEG, PNG, or GIF
- * - File size must be ≤ 5 MB
+ * - MIME type must be JPEG, PNG, or GIF (Requirements 3.10, 3.12)
+ * - File size must be ≤ 5 MB (Requirements 3.10, 3.12)
  *
- * If storage fails, throws an error without persisting partial state.
+ * If a filesystem write fails, the partial file is cleaned up and an
+ * `InternalServerErrorException` is thrown — the caller's DB transaction
+ * is not yet committed, so no partial state is persisted (Requirement 3.16).
  *
- * Requirements: 3.13, 3.14, 3.15, 3.16
+ * Requirements: 3.10, 3.12, 3.16
  */
 @Injectable()
 export class FileService {
   private readonly logger = new Logger(FileService.name);
-  private readonly uploadsDir: string;
+
+  /** Absolute path to the avatar upload directory. */
+  private readonly avatarsDir: string;
+
+  /** Port used to construct the absolute URL returned to callers. */
   private readonly port: number;
 
   constructor(private readonly configService: ConfigService) {
     this.port = this.configService.get<number>('PORT') ?? 3000;
-    // Resolve uploads directory relative to the process working directory
-    this.uploadsDir = path.resolve(process.cwd(), 'uploads');
-    // Ensure the uploads directory exists
-    if (!fs.existsSync(this.uploadsDir)) {
-      fs.mkdirSync(this.uploadsDir, { recursive: true });
+
+    // AI-generated: Resolve the uploads/avatars directory relative to CWD
+    this.avatarsDir = path.resolve(process.cwd(), 'uploads', 'avatars');
+
+    // Ensure the directory hierarchy exists at startup
+    if (!fs.existsSync(this.avatarsDir)) {
+      fs.mkdirSync(this.avatarsDir, { recursive: true });
     }
   }
 
   /**
    * Stores an uploaded avatar file on the local filesystem.
    *
-   * Validates MIME type and file size before writing. If any validation
-   * fails or the write fails, throws an error without leaving partial files.
+   * Validates MIME type before any I/O. Tracks bytes written during streaming
+   * to enforce the 5 MB limit. If any error occurs (validation or I/O), the
+   * partial file is deleted and the appropriate exception is re-thrown.
    *
    * @param file - The resolved `FileUpload` object from graphql-upload.
-   * @returns An absolute URL to the stored file.
-   * @throws BadRequestException if MIME type is invalid or file exceeds 5 MB.
-   * @throws InternalServerErrorException if the file cannot be written.
+   * @returns An absolute URL to the stored file (resolvable via ServeStaticModule).
+   * @throws BadRequestException if MIME type is not JPEG/PNG/GIF or file exceeds 5 MB.
+   * @throws InternalServerErrorException if the file cannot be written to disk.
    *
-   * Requirements: 3.13, 3.14, 3.15, 3.16
+   * Requirements: 3.10, 3.12, 3.16
    */
   async storeAvatar(file: FileUpload): Promise<string> {
     const { mimetype, createReadStream } = file;
 
-    // Validate MIME type
+    // AI-generated: Validate MIME type before any I/O
     if (!ALLOWED_MIME_TYPES.has(mimetype)) {
       throw new BadRequestException(
         `Invalid file type "${mimetype}". Only JPEG, PNG, and GIF images are allowed.`,
@@ -81,22 +91,22 @@ export class FileService {
 
     const ext = MIME_TO_EXT[mimetype] ?? '.bin';
     const filename = `${crypto.randomUUID()}${ext}`;
-    const filePath = path.join(this.uploadsDir, filename);
+    const filePath = path.join(this.avatarsDir, filename);
 
     const readStream = createReadStream();
     let bytesWritten = 0;
-    let writeStream: fs.WriteStream | null = null;
 
     try {
-      writeStream = fs.createWriteStream(filePath);
+      const writeStream = fs.createWriteStream(filePath);
 
-      // Track bytes written to enforce size limit
+      // AI-generated: Count bytes inline to enforce the 5 MB size limit during streaming
       readStream.on('data', (chunk: Buffer) => {
         bytesWritten += chunk.length;
         if (bytesWritten > MAX_FILE_SIZE_BYTES) {
+          // Destroy the read stream so pipeline rejects with this error
           readStream.destroy(
             new BadRequestException(
-              `File size exceeds the maximum allowed size of 5 MB.`,
+              'File size exceeds the maximum allowed size of 5 MB.',
             ),
           );
         }
@@ -104,38 +114,38 @@ export class FileService {
 
       await pipeline(readStream, writeStream);
 
-      // Final size check (in case the stream ended exactly at the limit)
+      // Post-stream guard (handles edge case where stream ends exactly at the limit)
       if (bytesWritten > MAX_FILE_SIZE_BYTES) {
         throw new BadRequestException(
-          `File size exceeds the maximum allowed size of 5 MB.`,
+          'File size exceeds the maximum allowed size of 5 MB.',
         );
       }
 
-      const url = `http://localhost:${this.port}/uploads/${filename}`;
-      this.logger.log(`Avatar stored: ${filename} (${bytesWritten} bytes)`);
+      // AI-generated: Return a resolvable absolute URL; ServeStaticModule serves /uploads/*
+      const url = `http://localhost:${this.port}/uploads/avatars/${filename}`;
+      this.logger.log(`Avatar stored: avatars/${filename} (${bytesWritten} bytes)`);
       return url;
     } catch (err: unknown) {
-      // Clean up partial file on any error
+      // AI-generated: Clean up any partially written file to avoid broken state (Req 3.16)
       if (fs.existsSync(filePath)) {
         try {
           fs.unlinkSync(filePath);
+          this.logger.debug(`Cleaned up partial upload: ${filePath}`);
         } catch (cleanupErr: unknown) {
           this.logger.warn(
-            `Failed to clean up partial upload ${filePath}: ${String(cleanupErr)}`,
+            `Failed to clean up partial upload "${filePath}": ${String(cleanupErr)}`,
           );
         }
       }
 
       // Re-throw known validation errors as-is
-      if (
-        err instanceof BadRequestException
-      ) {
+      if (err instanceof BadRequestException) {
         throw err;
       }
 
       this.logger.error(`Failed to store avatar: ${String(err)}`);
       throw new InternalServerErrorException(
-        'Failed to store avatar. Please try again.',
+        'Failed to store the avatar file. Please try again.',
       );
     }
   }
