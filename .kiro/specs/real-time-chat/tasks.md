@@ -291,11 +291,11 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Validate: self-removal returns BAD_USER_INPUT; targeting owner returns FORBIDDEN; targeting non-member returns NOT_FOUND
     - On successful removal: delete the `RoomMembershipEntity` row; cease delivering messages from the room to any active subscription of the removed user
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.10_
-  - [ ]* 20.2 Write property test for remove member permission matrix (Property 15)
+  - [x] 20.2 Write property test for remove member permission matrix (Property 15)
     - **Property 15: Remove Member Permission Matrix**
     - **Validates: Requirements 17.2, 17.3, 17.4, 17.5**
     - For all (caller-role, target-role) combinations: assert correct allow/deny outcome per the permission matrix
-  - [ ]* 20.3 Write unit tests for removeMember edge cases
+  - [x] 20.3 Write unit tests for removeMember edge cases
     - Test: self-removal returns BAD_USER_INPUT
     - Test: targeting owner returns FORBIDDEN
     - Test: targeting non-member returns NOT_FOUND

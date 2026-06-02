@@ -2420,3 +2420,561 @@ describe('Property 11: Single Owner Invariant', () => {
     },
   );
 });
+
+
+// ── Property-Based Tests: Remove Member Permission Matrix ─────────────────────
+// Feature: real-time-chat, Property 15: Remove Member Permission Matrix
+// Validates: Requirements 17.2, 17.3, 17.4, 17.5
+
+describe('Property 15: Remove Member Permission Matrix', () => {
+  let service: RoomsService;
+
+  /** Mock membership repository returned by getRepository */
+  const mockMembershipRepo: Record<string, jest.Mock> = {
+    findOne: jest.fn(),
+    save: jest.fn(),
+    remove: jest.fn(),
+  };
+
+  /** Mock DataSource that returns the membership repository */
+  const mockDataSource = {
+    transaction: jest.fn(),
+    getRepository: jest.fn().mockReturnValue(mockMembershipRepo),
+  };
+
+  /** Mock Redis client */
+  const mockRedisClient = {
+    publish: jest.fn().mockResolvedValue(1),
+  };
+
+  /** Mock UserServiceClient */
+  const mockUserServiceClient = {
+    userExists: jest.fn().mockResolvedValue(true),
+  };
+
+  /** Mock FileService */
+  const mockFileService = {
+    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+  };
+
+  /** Mock EventEmitter2 */
+  const mockEventEmitter = {
+    emit: jest.fn(),
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    mockDataSource.getRepository.mockReturnValue(mockMembershipRepo);
+    mockMembershipRepo.remove.mockResolvedValue(undefined);
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        RoomsService,
+        { provide: DataSource, useValue: mockDataSource },
+        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+        { provide: UserServiceClient, useValue: mockUserServiceClient },
+        { provide: FileService, useValue: mockFileService },
+        { provide: EventEmitter2, useValue: mockEventEmitter },
+      ],
+    }).compile();
+
+    service = module.get<RoomsService>(RoomsService);
+  });
+
+  /**
+   * Permission matrix for removeMember:
+   * - Owner can remove Admin → success (Req 17.2)
+   * - Owner can remove Member → success (Req 17.3)
+   * - Admin can remove Member → success (Req 17.4)
+   * - Admin cannot remove Admin → FORBIDDEN (Req 17.4)
+   * - Member cannot remove anyone → FORBIDDEN (Req 17.5)
+   *
+   * Additional constraints tested separately:
+   * - Self-removal → BAD_USER_INPUT (Req 17.6)
+   * - Target is Owner → FORBIDDEN (Req 17.8)
+   */
+
+  /**
+   * Determines the expected outcome for a given (callerRole, targetRole) pair.
+   * Returns 'success' if removal should succeed, 'FORBIDDEN' otherwise.
+   */
+  function expectedOutcome(
+    callerRole: RoomRole,
+    targetRole: RoomRole,
+  ): 'success' | 'FORBIDDEN' {
+    if (targetRole === RoomRole.OWNER) return 'FORBIDDEN';
+
+    switch (callerRole) {
+      case RoomRole.OWNER:
+        // Owner can remove any non-owner (Admin or Member)
+        return 'success';
+      case RoomRole.ADMIN:
+        // Admin can only remove Members
+        return targetRole === RoomRole.MEMBER ? 'success' : 'FORBIDDEN';
+      case RoomRole.MEMBER:
+        // Member cannot remove anyone
+        return 'FORBIDDEN';
+    }
+  }
+
+  // ── Property: Owner can remove Admin targets (Req 17.2) ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'Owner can remove Admin targets — removeMember succeeds (Req 17.2)',
+    async (callerId: string, targetId: string, roomId: string) => {
+      fc.pre(callerId !== targetId);
+
+      const callerMembership = { roomId, userId: callerId, role: RoomRole.OWNER };
+      const targetMembership = { roomId, userId: targetId, role: RoomRole.ADMIN, joinedAt: new Date() };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(targetMembership); // target lookup
+
+      mockMembershipRepo.remove.mockResolvedValue(undefined);
+
+      const result = await service.removeMember(callerId, { roomId, userId: targetId });
+
+      expect(result).toBe(true);
+      expect(mockMembershipRepo.remove).toHaveBeenCalledWith(targetMembership);
+      expect(expectedOutcome(RoomRole.OWNER, RoomRole.ADMIN)).toBe('success');
+    },
+  );
+
+  // ── Property: Owner can remove Member targets (Req 17.3) ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'Owner can remove Member targets — removeMember succeeds (Req 17.3)',
+    async (callerId: string, targetId: string, roomId: string) => {
+      fc.pre(callerId !== targetId);
+
+      const callerMembership = { roomId, userId: callerId, role: RoomRole.OWNER };
+      const targetMembership = { roomId, userId: targetId, role: RoomRole.MEMBER, joinedAt: new Date() };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(targetMembership); // target lookup
+
+      mockMembershipRepo.remove.mockResolvedValue(undefined);
+
+      const result = await service.removeMember(callerId, { roomId, userId: targetId });
+
+      expect(result).toBe(true);
+      expect(mockMembershipRepo.remove).toHaveBeenCalledWith(targetMembership);
+      expect(expectedOutcome(RoomRole.OWNER, RoomRole.MEMBER)).toBe('success');
+    },
+  );
+
+  // ── Property: Admin can remove Member targets (Req 17.4) ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'Admin can remove Member targets — removeMember succeeds (Req 17.4)',
+    async (callerId: string, targetId: string, roomId: string) => {
+      fc.pre(callerId !== targetId);
+
+      const callerMembership = { roomId, userId: callerId, role: RoomRole.ADMIN };
+      const targetMembership = { roomId, userId: targetId, role: RoomRole.MEMBER, joinedAt: new Date() };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(targetMembership); // target lookup
+
+      mockMembershipRepo.remove.mockResolvedValue(undefined);
+
+      const result = await service.removeMember(callerId, { roomId, userId: targetId });
+
+      expect(result).toBe(true);
+      expect(mockMembershipRepo.remove).toHaveBeenCalledWith(targetMembership);
+      expect(expectedOutcome(RoomRole.ADMIN, RoomRole.MEMBER)).toBe('success');
+    },
+  );
+
+  // ── Property: Admin cannot remove Admin targets (Req 17.4) ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'Admin cannot remove Admin targets — removeMember returns FORBIDDEN (Req 17.4)',
+    async (callerId: string, targetId: string, roomId: string) => {
+      fc.pre(callerId !== targetId);
+
+      const callerMembership = { roomId, userId: callerId, role: RoomRole.ADMIN };
+      const targetMembership = { roomId, userId: targetId, role: RoomRole.ADMIN, joinedAt: new Date() };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(targetMembership); // target lookup
+
+      mockMembershipRepo.remove.mockClear();
+
+      await expect(
+        service.removeMember(callerId, { roomId, userId: targetId }),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+
+      // No membership should be modified
+      expect(mockMembershipRepo.remove).not.toHaveBeenCalled();
+      expect(expectedOutcome(RoomRole.ADMIN, RoomRole.ADMIN)).toBe('FORBIDDEN');
+    },
+  );
+
+  // ── Property: Member cannot remove anyone (Req 17.5) ──
+
+  fcIt.prop(
+    [
+      fc.uuid(),
+      fc.uuid(),
+      fc.uuid(),
+      fc.constantFrom(RoomRole.ADMIN, RoomRole.MEMBER),
+    ],
+    { numRuns: 100 },
+  )(
+    'Member cannot remove anyone — removeMember returns FORBIDDEN regardless of target role (Req 17.5)',
+    async (callerId: string, targetId: string, roomId: string, targetRole: RoomRole) => {
+      fc.pre(callerId !== targetId);
+
+      const callerMembership = { roomId, userId: callerId, role: RoomRole.MEMBER };
+      const targetMembership = { roomId, userId: targetId, role: targetRole, joinedAt: new Date() };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(targetMembership); // target lookup
+
+      mockMembershipRepo.remove.mockClear();
+
+      await expect(
+        service.removeMember(callerId, { roomId, userId: targetId }),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+
+      // No membership should be modified
+      expect(mockMembershipRepo.remove).not.toHaveBeenCalled();
+      expect(expectedOutcome(RoomRole.MEMBER, targetRole)).toBe('FORBIDDEN');
+    },
+  );
+
+  // ── Property: Full permission matrix — all (callerRole, targetRole) combinations ──
+
+  fcIt.prop(
+    [
+      fc.uuid(),
+      fc.uuid(),
+      fc.uuid(),
+      fc.constantFrom(RoomRole.OWNER, RoomRole.ADMIN, RoomRole.MEMBER),
+      fc.constantFrom(RoomRole.ADMIN, RoomRole.MEMBER),
+    ],
+    { numRuns: 100 },
+  )(
+    'for all (caller-role, target-role) combinations: asserts correct allow/deny per the permission matrix',
+    async (
+      callerId: string,
+      targetId: string,
+      roomId: string,
+      callerRole: RoomRole,
+      targetRole: RoomRole,
+    ) => {
+      // Ensure caller and target are different people
+      fc.pre(callerId !== targetId);
+
+      const callerMembership = { roomId, userId: callerId, role: callerRole };
+      const targetMembership = { roomId, userId: targetId, role: targetRole, joinedAt: new Date() };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(targetMembership); // target lookup
+
+      mockMembershipRepo.remove.mockClear();
+      mockMembershipRepo.remove.mockResolvedValue(undefined);
+
+      const expected = expectedOutcome(callerRole, targetRole);
+
+      if (expected === 'success') {
+        const result = await service.removeMember(callerId, { roomId, userId: targetId });
+        expect(result).toBe(true);
+        expect(mockMembershipRepo.remove).toHaveBeenCalledWith(targetMembership);
+      } else {
+        await expect(
+          service.removeMember(callerId, { roomId, userId: targetId }),
+        ).rejects.toMatchObject({
+          extensions: { code: 'FORBIDDEN' },
+        });
+
+        // No membership should be modified on rejection
+        expect(mockMembershipRepo.remove).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  // ── Property: Targeting the Owner always returns FORBIDDEN ──
+
+  fcIt.prop(
+    [
+      fc.uuid(),
+      fc.uuid(),
+      fc.uuid(),
+      fc.constantFrom(RoomRole.OWNER, RoomRole.ADMIN, RoomRole.MEMBER),
+    ],
+    { numRuns: 100 },
+  )(
+    'targeting the Owner always returns FORBIDDEN regardless of caller role',
+    async (callerId: string, targetId: string, roomId: string, callerRole: RoomRole) => {
+      fc.pre(callerId !== targetId);
+
+      const callerMembership = { roomId, userId: callerId, role: callerRole };
+      const targetMembership = { roomId, userId: targetId, role: RoomRole.OWNER, joinedAt: new Date() };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(targetMembership); // target lookup
+
+      mockMembershipRepo.remove.mockClear();
+
+      await expect(
+        service.removeMember(callerId, { roomId, userId: targetId }),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+
+      // No membership should be modified
+      expect(mockMembershipRepo.remove).not.toHaveBeenCalled();
+      expect(expectedOutcome(callerRole, RoomRole.OWNER)).toBe('FORBIDDEN');
+    },
+  );
+
+  // ── Property: Self-removal always returns BAD_USER_INPUT ──
+
+  fcIt.prop(
+    [
+      fc.uuid(),
+      fc.uuid(),
+      fc.constantFrom(RoomRole.OWNER, RoomRole.ADMIN, RoomRole.MEMBER),
+    ],
+    { numRuns: 100 },
+  )(
+    'self-removal always returns BAD_USER_INPUT regardless of caller role',
+    async (callerId: string, roomId: string, callerRole: RoomRole) => {
+      const callerMembership = { roomId, userId: callerId, role: callerRole };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership);  // caller lookup
+
+      mockMembershipRepo.remove.mockClear();
+
+      await expect(
+        service.removeMember(callerId, { roomId, userId: callerId }),
+      ).rejects.toMatchObject({
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+
+      // No membership should be modified
+      expect(mockMembershipRepo.remove).not.toHaveBeenCalled();
+    },
+  );
+});
+
+// ── Unit Tests: removeMember Edge Cases ───────────────────────────────────────
+// Feature: real-time-chat
+// Validates: Requirements 17.4, 17.5, 17.6, 17.7, 17.8
+
+describe('removeMember edge cases', () => {
+  let service: RoomsService;
+
+  /** Mock membership repository returned by getRepository */
+  const mockMembershipRepo: Record<string, jest.Mock> = {
+    findOne: jest.fn(),
+    save: jest.fn(),
+    remove: jest.fn(),
+  };
+
+  /** Mock DataSource that returns the membership repository */
+  const mockDataSource = {
+    transaction: jest.fn(),
+    getRepository: jest.fn().mockReturnValue(mockMembershipRepo),
+  };
+
+  /** Mock Redis client */
+  const mockRedisClient = {
+    publish: jest.fn().mockResolvedValue(1),
+  };
+
+  /** Mock UserServiceClient */
+  const mockUserServiceClient = {
+    userExists: jest.fn().mockResolvedValue(true),
+  };
+
+  /** Mock FileService */
+  const mockFileService = {
+    storeAvatar: jest
+      .fn()
+      .mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+  };
+
+  /** Mock EventEmitter2 */
+  const mockEventEmitter = {
+    emit: jest.fn(),
+  };
+
+  const ownerId = '550e8400-e29b-41d4-a716-446655440001';
+  const adminId = '550e8400-e29b-41d4-a716-446655440002';
+  const memberId = '550e8400-e29b-41d4-a716-446655440003';
+  const otherAdminId = '550e8400-e29b-41d4-a716-446655440004';
+  const otherMemberId = '550e8400-e29b-41d4-a716-446655440005';
+  const roomId = '660e8400-e29b-41d4-a716-446655440000';
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    mockDataSource.getRepository.mockReturnValue(mockMembershipRepo);
+    mockMembershipRepo.remove.mockResolvedValue(undefined);
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        RoomsService,
+        { provide: DataSource, useValue: mockDataSource },
+        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+        { provide: UserServiceClient, useValue: mockUserServiceClient },
+        { provide: FileService, useValue: mockFileService },
+        { provide: EventEmitter2, useValue: mockEventEmitter },
+      ],
+    }).compile();
+
+    service = module.get<RoomsService>(RoomsService);
+  });
+
+  // ── Req 17.6: Self-removal returns BAD_USER_INPUT ──
+
+  it('self-removal returns BAD_USER_INPUT (Req 17.6)', async () => {
+    const callerMembership = { roomId, userId: ownerId, role: 'owner' };
+
+    (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(
+      callerMembership,
+    );
+
+    await expect(
+      service.removeMember(ownerId, { roomId, userId: ownerId }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+
+    expect(mockMembershipRepo.remove).not.toHaveBeenCalled();
+  });
+
+  // ── Req 17.7: Targeting owner returns FORBIDDEN ──
+
+  it('targeting owner returns FORBIDDEN (Req 17.7)', async () => {
+    const callerMembership = { roomId, userId: adminId, role: 'admin' };
+    const targetMembership = { roomId, userId: ownerId, role: 'owner' };
+
+    (mockMembershipRepo.findOne as jest.Mock)
+      .mockResolvedValueOnce(callerMembership)
+      .mockResolvedValueOnce(targetMembership);
+
+    await expect(
+      service.removeMember(adminId, { roomId, userId: ownerId }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'FORBIDDEN' },
+    });
+
+    expect(mockMembershipRepo.remove).not.toHaveBeenCalled();
+  });
+
+  // ── Req 17.8: Targeting non-member returns NOT_FOUND ──
+
+  it('targeting non-member returns NOT_FOUND (Req 17.8)', async () => {
+    const callerMembership = { roomId, userId: ownerId, role: 'owner' };
+    const nonMemberId = '770e8400-e29b-41d4-a716-446655440099';
+
+    (mockMembershipRepo.findOne as jest.Mock)
+      .mockResolvedValueOnce(callerMembership)
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      service.removeMember(ownerId, { roomId, userId: nonMemberId }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'NOT_FOUND' },
+    });
+
+    expect(mockMembershipRepo.remove).not.toHaveBeenCalled();
+  });
+
+  // ── Req 17.4: Admin removing another admin returns FORBIDDEN ──
+
+  it('admin removing another admin returns FORBIDDEN (Req 17.4)', async () => {
+    const callerMembership = { roomId, userId: adminId, role: 'admin' };
+    const targetMembership = {
+      roomId,
+      userId: otherAdminId,
+      role: 'admin',
+      joinedAt: new Date(),
+    };
+
+    (mockMembershipRepo.findOne as jest.Mock)
+      .mockResolvedValueOnce(callerMembership)
+      .mockResolvedValueOnce(targetMembership);
+
+    await expect(
+      service.removeMember(adminId, { roomId, userId: otherAdminId }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'FORBIDDEN' },
+    });
+
+    expect(mockMembershipRepo.remove).not.toHaveBeenCalled();
+  });
+
+  // ── Req 17.5: Member removing anyone returns FORBIDDEN ──
+
+  it('member removing another member returns FORBIDDEN (Req 17.5)', async () => {
+    const callerMembership = { roomId, userId: memberId, role: 'member' };
+    const targetMembership = {
+      roomId,
+      userId: otherMemberId,
+      role: 'member',
+      joinedAt: new Date(),
+    };
+
+    (mockMembershipRepo.findOne as jest.Mock)
+      .mockResolvedValueOnce(callerMembership)
+      .mockResolvedValueOnce(targetMembership);
+
+    await expect(
+      service.removeMember(memberId, { roomId, userId: otherMemberId }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'FORBIDDEN' },
+    });
+
+    expect(mockMembershipRepo.remove).not.toHaveBeenCalled();
+  });
+
+  it('member removing an admin returns FORBIDDEN (Req 17.5)', async () => {
+    const callerMembership = { roomId, userId: memberId, role: 'member' };
+    const targetMembership = {
+      roomId,
+      userId: adminId,
+      role: 'admin',
+      joinedAt: new Date(),
+    };
+
+    (mockMembershipRepo.findOne as jest.Mock)
+      .mockResolvedValueOnce(callerMembership)
+      .mockResolvedValueOnce(targetMembership);
+
+    await expect(
+      service.removeMember(memberId, { roomId, userId: adminId }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'FORBIDDEN' },
+    });
+
+    expect(mockMembershipRepo.remove).not.toHaveBeenCalled();
+  });
+});
