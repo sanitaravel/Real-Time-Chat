@@ -32,13 +32,13 @@ Use the versions listed here for all new packages and when upgrading existing on
 | `@nestjs/config` | 4.x | |
 | `@nestjs/throttler` | 6.x | Rate limiting; use Redis storage for multi-instance |
 | `ioredis` | 5.x | Redis client for Pub/Sub and denylist |
-| `bcrypt` | 5.x | Password hashing (cost factor ≥ 12) |
-| `@types/bcrypt` | 5.x | |
+| `bcrypt` | 6.x | Password hashing (cost factor ≥ 12) |
+| `@types/bcrypt` | 6.x | |
 | `class-validator` | 0.14.x | DTO validation |
 | `class-transformer` | 0.5.x | |
 | `helmet` | 8.x | Security headers middleware |
-| `nodemailer` | 6.x | SMTP email delivery |
-| `@types/nodemailer` | 6.x | |
+| `nodemailer` | 8.x | SMTP email delivery |
+| `@types/nodemailer` | 8.x | |
 | `graphql-upload` | 16.x | File upload support |
 | `joi` | 17.x | Config validation schema |
 
@@ -68,7 +68,7 @@ Use the versions listed here for all new packages and when upgrading existing on
 | `@fast-check/jest` | 2.x | fast-check integration for Jest |
 | `supertest` | 7.x | HTTP integration testing |
 | `@types/supertest` | 6.x | |
-| `testcontainers` | 10.x | Real PostgreSQL/Redis containers for integration tests |
+| `testcontainers` | 12.x | Real PostgreSQL/Redis containers for integration tests |
 
 ## Tooling
 
