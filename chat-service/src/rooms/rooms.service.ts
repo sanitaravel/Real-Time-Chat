@@ -268,6 +268,18 @@ export class RoomsService {
    *
    * Requirements: 14.6, 14.8
    */
+  /**
+   * Performs database cleanup when a user account is deleted.
+   *
+   * All operations are wrapped in a single transaction for atomicity:
+   * 1. Remove user from all room_memberships records (Req 14.6)
+   * 2. Update all messages authored by the user: set sender_id to tombstone sentinel (Req 14.8)
+   * 3. Set owner_id to null on all chat_rooms where the user is Room_Owner (Req 14.9)
+   *
+   * @param userId - UUID of the deleted user.
+   *
+   * Requirements: 14.6, 14.8, 14.9
+   */
   async handleUserDeletion(userId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // Step 1: Remove user from all room memberships (Req 14.6)
@@ -279,6 +291,14 @@ export class RoomsService {
         .update(MessageEntity)
         .set({ senderId: TOMBSTONE_SENTINEL_UUID })
         .where('sender_id = :userId', { userId })
+        .execute();
+
+      // Step 3: Set owner_id to null on all chat_rooms where the user is Room_Owner (Req 14.9)
+      await manager
+        .createQueryBuilder()
+        .update(ChatRoomEntity)
+        .set({ ownerId: null })
+        .where('owner_id = :userId', { userId })
         .execute();
     });
 

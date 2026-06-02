@@ -1,4 +1,4 @@
-// AI-generated: RoomsModule wiring TypeORM entities, RoomsService, RoomsResolver, UserServiceClient, and FileModule
+// AI-generated: RoomsModule wiring TypeORM entities, RoomsService, RoomsResolver, UserServiceClient, FileModule, and UserDeletionHandler
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ChatRoomEntity } from './entities/chat-room.entity';
@@ -7,6 +7,7 @@ import { InvitationEntity } from './entities/invitation.entity';
 import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
 import { RoomsService } from './rooms.service';
 import { RoomsResolver } from './rooms.resolver';
+import { UserDeletionHandler } from './user-deletion.handler';
 import { AuthModule } from '../auth/auth.module';
 import { UserServiceClient } from '../users/user-service.client';
 import { FileModule } from '../file/file.module';
@@ -19,12 +20,14 @@ import { FileModule } from '../file/file.module';
  *   `InvitationEntity`, and `RoomSequenceEntity`
  * - `RoomsService` — business logic for room creation, invite, and update management
  * - `RoomsResolver` — GraphQL resolver exposing `createRoom`, `inviteUser`, and `updateRoom` mutations
+ * - `UserDeletionHandler` — event handler for `BROKER_USER_DELETED` events (database cleanup)
  * - `UserServiceClient` — HTTP client for verifying user existence in User Service
  * - `AuthModule` — provides `JwtAuthGuard` and Redis client for Pub/Sub publishing
  * - `FileModule` — provides `FileService` for room avatar file storage
  *
  * Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10,
- *              4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.21, 4.22
+ *              4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.21, 4.22,
+ *              14.6, 14.7, 14.8, 14.9
  */
 @Module({
   imports: [
@@ -37,7 +40,7 @@ import { FileModule } from '../file/file.module';
     AuthModule,
     FileModule,
   ],
-  providers: [RoomsService, RoomsResolver, UserServiceClient],
+  providers: [RoomsService, RoomsResolver, UserDeletionHandler, UserServiceClient],
   exports: [RoomsService],
 })
 export class RoomsModule {}

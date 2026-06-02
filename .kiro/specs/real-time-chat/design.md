@@ -2,13 +2,14 @@
 
 ## Overview
 
-The real-time chat system is a Git monorepo composed of two NestJS/GraphQL backend services, a React/GraphQL frontend, and a Docker Compose orchestration layer. The system supports user registration, authentication, profile management, chat room creation, real-time message delivery, and account lifecycle operations.
+The real-time chat system is a Git monorepo composed of two NestJS/GraphQL backend services, a React/GraphQL frontend, and a Docker Compose orchestration layer. The system supports user registration, authentication, profile management, chat room creation, role-based room management (Owner/Admin/Member), real-time message delivery, and account lifecycle operations.
 
 **Key design goals:**
 - Horizontal scalability: every stateful operation must remain correct when 2+ instances of each service run concurrently.
 - Real-time delivery: messages must reach all connected subscribers within 500 ms of persistence.
 - Strict message ordering: sequence numbers within a chat room must be monotonically increasing with no gaps or duplicates, even under concurrent writes.
 - Security: JWT-based authentication, bcrypt password hashing, rate-limited password reset, and a token denylist for deleted accounts.
+- Role-based access control: three-tier permission model (Owner > Admin > Member) with atomic ownership transfers and a well-defined permission matrix for member management.
 
 ### Technology Choices
 
@@ -119,6 +120,11 @@ type AuthPayload {
   user: User!
 }
 
+type DeleteAccountResult {
+  success: Boolean!
+  blockedByRoomIds: [ID!]  # populated when deletion is blocked due to owned rooms with other members
+}
+
 type Query {
   userById(id: ID!): User          # authenticated
   userByUsername(username: String!): User  # authenticated, case-insensitive
@@ -131,7 +137,7 @@ type Mutation {
   requestPasswordReset(email: String!): Boolean
   confirmPasswordReset(token: String!, newPassword: String!): Boolean
   changePassword(currentPassword: String!, newPassword: String!): Boolean  # authenticated
-  deleteAccount(password: String!): Boolean  # authenticated
+  deleteAccount(password: String!): DeleteAccountResult  # authenticated; blocked if user owns rooms with other members
 }
 ```
 
@@ -153,12 +159,25 @@ type Mutation {
 #### GraphQL Schema (Chat Service)
 
 ```graphql
+enum RoomRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
 type ChatRoom {
   id: ID!
   name: String!
   description: String
   avatarUrl: String
   ownerId: ID
+}
+
+type RoomMembership {
+  roomId: ID!
+  userId: ID!
+  role: RoomRole!
+  joinedAt: DateTime!
 }
 
 type Message {
@@ -185,6 +204,10 @@ type Mutation {
   inviteUser(roomId: ID!, userId: ID!): Invitation  # authenticated
   updateRoom(roomId: ID!, description: String, avatarUrl: String, avatarFile: Upload): ChatRoom  # authenticated, owner only
   sendMessage(roomId: ID!, text: String!): Message  # authenticated
+  grantAdmin(roomId: ID!, userId: ID!): RoomMembership  # authenticated, owner only
+  revokeAdmin(roomId: ID!, userId: ID!): RoomMembership  # authenticated, owner only
+  transferOwnership(roomId: ID!, userId: ID!): ChatRoom  # authenticated, owner only
+  removeMember(roomId: ID!, userId: ID!): Boolean  # authenticated, owner or admin (role-based)
 }
 
 type Subscription {
@@ -197,11 +220,51 @@ type Subscription {
 | Module | Responsibility |
 |---|---|
 | `AuthModule` | JWT validation guard (shared logic, no issuance) |
-| `RoomsModule` | Room CRUD, membership, ownership |
+| `RoomsModule` | Room CRUD, membership, ownership, role management (grant/revoke admin, transfer ownership, remove member) |
 | `MessagesModule` | Message persistence, sequence number assignment |
 | `SubscriptionsModule` | WebSocket connection management, per-user subscription routing |
 | `BrokerModule` | Redis Pub/Sub publisher and subscriber |
 | `FileModule` | Room avatar upload |
+
+#### Role-Based Authorization Logic (RoomsModule)
+
+The `RoomsModule` implements a permission matrix for role-modifying and member-removal operations:
+
+| Operation | Allowed Callers | Target Constraints |
+|---|---|---|
+| `grantAdmin` | Owner only | Target must be a Member (not already Admin or Owner) |
+| `revokeAdmin` | Owner only | Target must be an Admin |
+| `transferOwnership` | Owner only | Target must be a current member (any role except Owner/self) |
+| `removeMember` | Owner, Admin | Owner: can remove any non-owner member (Admin or Member). Admin: can remove Members only (not other Admins or Owner). Members: cannot remove anyone. |
+| `updateRoom` | Owner only | — |
+| `inviteUser` | Owner, Admin, Member | Caller must be a member of the room |
+
+**Authorization flow for `removeMember`:**
+
+```mermaid
+flowchart TD
+    A[removeMember called] --> B{Caller == Target?}
+    B -- Yes --> C[Return validation error: cannot self-remove]
+    B -- No --> D{Target is Owner?}
+    D -- Yes --> E[Return authorization error: owner cannot be removed]
+    D -- No --> F{Caller role?}
+    F -- Owner --> G[Remove target ✓]
+    F -- Admin --> H{Target role?}
+    H -- Member --> I[Remove target ✓]
+    H -- Admin --> J[Return authorization error]
+    F -- Member --> K[Return authorization error]
+```
+
+**Ownership transfer atomicity:**
+
+The `transferOwnership` mutation executes within a single PostgreSQL transaction:
+1. `SELECT … FROM room_memberships WHERE room_id = $1 AND user_id IN ($2, $3) FOR UPDATE` — locks both membership rows.
+2. `UPDATE room_memberships SET role = 'owner' WHERE room_id = $1 AND user_id = $target`.
+3. `UPDATE room_memberships SET role = 'member' WHERE room_id = $1 AND user_id = $caller`.
+4. `UPDATE chat_rooms SET owner_id = $target WHERE id = $1`.
+5. `COMMIT`.
+
+The `FOR UPDATE` lock on both rows ensures no concurrent operation can observe an intermediate state where the room has zero or two owners.
 
 ### Frontend
 
@@ -262,12 +325,19 @@ CREATE TABLE chat_rooms (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TYPE room_role AS ENUM ('owner', 'admin', 'member');
+
 CREATE TABLE room_memberships (
   room_id     UUID NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
   user_id     UUID NOT NULL,
+  role        room_role NOT NULL DEFAULT 'member',
   joined_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (room_id, user_id)
 );
+
+-- Enforce exactly one owner per room at the database level
+CREATE UNIQUE INDEX room_memberships_single_owner_idx
+  ON room_memberships (room_id) WHERE role = 'owner';
 
 CREATE TABLE invitations (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -303,7 +373,7 @@ CREATE TABLE room_sequences (
 | `UserEntity` | User | id, username, email, passwordHash, bio, avatarUrl |
 | `ResetTokenEntity` | User | id, userId, tokenHash, expiresAt, used |
 | `ChatRoomEntity` | Chat | id, name, description, avatarUrl, ownerId |
-| `RoomMembershipEntity` | Chat | roomId, userId, joinedAt |
+| `RoomMembershipEntity` | Chat | roomId, userId, role (`'owner'` \| `'admin'` \| `'member'`), joinedAt |
 | `InvitationEntity` | Chat | id, roomId, inviteeId, inviterId |
 | `MessageEntity` | Chat | id, roomId, senderId, text, sequenceNumber, createdAt |
 | `RoomSequenceEntity` | Chat | roomId, seq |
@@ -410,11 +480,65 @@ interface BrokerMessageEvent {
 
 ### Property 10: Account Deletion Cleans Up Memberships
 
-*For any* user who is a member of one or more chat rooms, after that user's account is deleted, the user SHALL NOT appear as a member of any chat room, and all previously authored messages SHALL still exist with their sender reference updated to the tombstone sentinel value.
+*For any* user who is a member of one or more chat rooms (but does not own any room with other members), after that user's account is deleted, the user SHALL NOT appear as a member of any chat room, and all previously authored messages SHALL still exist with their sender reference updated to the tombstone sentinel value.
 
 **Rationale**: Membership cleanup and message tombstoning are both universal post-deletion invariants. They are combined here because they both describe the state of the system after any account deletion, regardless of how many rooms the user was in or how many messages they sent.
 
 **Validates: Requirements 14.6, 14.8**
+
+### Property 11: Single Owner Invariant
+
+*For any* chat room and any sequence of role-modifying operations (grantAdmin, revokeAdmin, transferOwnership, removeMember, account deletion), the room's membership SHALL contain exactly one member with the Owner role at all times; at no point SHALL a room have zero owners or two or more owners.
+
+**Rationale**: The single-owner invariant (Req 15.1) combined with the atomicity guarantee of transferOwnership (Req 16.7) forms a universal invariant that must hold after every state transition. A partial-unique index on `(room_id) WHERE role = 'owner'` enforces this at the database level.
+
+**Validates: Requirements 15.1, 16.7**
+
+### Property 12: Role Modification Round-Trip (Grant/Revoke Admin)
+
+*For any* chat room and any member with role 'member', if the owner grants admin to that member and then immediately revokes admin from the same member, the member's role SHALL return to 'member'; conversely, for any admin, revoking then re-granting admin SHALL return the role to 'admin'.
+
+**Rationale**: Grant and revoke are inverse operations on the role field. The round-trip property ensures no side effects or state corruption from applying an operation and its inverse in sequence.
+
+**Validates: Requirements 15.2, 15.6**
+
+### Property 13: Owner-Only Role Modification Authorization
+
+*For any* chat room and any caller who is NOT the Owner of that room (regardless of whether the caller is an Admin or a Member), invoking grantAdmin, revokeAdmin, or transferOwnership SHALL be rejected with an authorization error, and no membership role SHALL be modified.
+
+**Rationale**: Three separate requirements (15.3, 15.7, 16.3) all assert the same rule: only the owner can modify roles. A single property covers all three mutation types with all non-owner callers.
+
+**Validates: Requirements 15.3, 15.7, 16.3**
+
+### Property 14: Ownership Transfer State Transition
+
+*For any* chat room with an owner O and any member M (where M ≠ O), after transferOwnership(room, M) succeeds: M SHALL have role 'owner', O SHALL have role 'member' (not 'admin'), and the chat_rooms.owner_id SHALL equal M's user ID. If M was previously an Admin, M's role SHALL become 'owner' (the previous Admin status is replaced, not stacked).
+
+**Rationale**: The state transition must be precise — the old owner always becomes 'member' (Req 16.2), and the new owner's previous role is irrelevant. This property varies over all possible prior role combinations of the target.
+
+**Validates: Requirements 16.2**
+
+### Property 15: Remove Member Permission Matrix
+
+*For any* chat room, caller C, and target T (where C ≠ T and T is not the Owner):
+- If C is the Owner, removeMember SHALL succeed regardless of T's role (Admin or Member).
+- If C is an Admin and T's role is Member, removeMember SHALL succeed.
+- If C is an Admin and T's role is Admin or Owner, removeMember SHALL be rejected with an authorization error.
+- If C is a Member (non-admin, non-owner), removeMember SHALL be rejected with an authorization error regardless of T's role.
+
+In all rejection cases, no membership record SHALL be modified.
+
+**Rationale**: Requirements 17.2–17.5 define a permission matrix that can be tested as a single property by generating all valid (caller-role, target-role) combinations and asserting the correct outcome.
+
+**Validates: Requirements 17.2, 17.3, 17.4, 17.5**
+
+### Property 16: Account Deletion Ownership Gating
+
+*For any* user who owns one or more chat rooms that contain at least one other member, the deleteAccount mutation SHALL be rejected, no data SHALL be deleted or modified, and the error response SHALL contain exactly the set of room IDs that the user owns and that have other members. Conversely, for any user who either owns no rooms or owns only rooms where they are the sole member, deleteAccount SHALL succeed, and all sole-member rooms SHALL be deleted.
+
+**Rationale**: Requirements 18.1–18.5 describe a single coherent gating behavior that partitions users into "deletable" and "blocked" groups based on room ownership state. Testing this as a single property covers both outcomes and the boundary between them.
+
+**Validates: Requirements 14.9, 14.10, 18.1, 18.2, 18.3, 18.4, 18.5**
 
 ---
 
@@ -436,11 +560,14 @@ interface BrokerMessageEvent {
 ### Error Handling Principles
 
 1. **No information leakage**: Authentication errors never reveal which field (username vs. password) is wrong. Password reset responses are identical whether the email is registered or not.
-2. **Atomic operations**: Partial state is never persisted. If a message insert succeeds but Redis publish fails, the transaction is rolled back (or the error is surfaced to the caller without silent data loss).
+2. **Atomic operations**: Partial state is never persisted. If a message insert succeeds but Redis publish fails, the transaction is rolled back (or the error is surfaced to the caller without silent data loss). Ownership transfers execute atomically — no intermediate state with zero or two owners.
 3. **Broker unavailability**: If Redis is unreachable during `sendMessage`, the mutation returns `SERVICE_UNAVAILABLE`. The Chat_Service logs the error and does not silently drop the message.
 4. **File storage failures**: If the file storage backend fails during avatar upload, the mutation returns an error and no partial URL is persisted.
 5. **JWT_SECRET absence**: User_Service performs an eager check at startup and refuses to start if `JWT_SECRET` is absent or empty. A periodic health check re-validates availability while running.
 6. **Migration failures**: Docker Compose health checks on the migration init container gate backend service startup. A non-zero migration exit code prevents backend containers from starting.
+7. **Account deletion gating**: If the user owns rooms with other members, `deleteAccount` returns `FORBIDDEN` with the list of blocking room IDs. No data is deleted or modified until gating passes.
+8. **Role modification conflicts**: `grantAdmin` targeting an existing Admin returns `CONFLICT`. `revokeAdmin` targeting a non-Admin returns `BAD_USER_INPUT`. `transferOwnership` targeting a non-member returns `BAD_USER_INPUT`.
+9. **Remove member authorization**: `removeMember` returns `FORBIDDEN` when the caller lacks sufficient privilege over the target (e.g., Admin trying to remove another Admin, or Member trying to remove anyone). Targeting the owner always returns `FORBIDDEN`.
 
 ### Subscription Error Handling
 
@@ -478,6 +605,12 @@ Each property-based test runs a minimum of **100 iterations**. Tests are tagged 
 | Property 8: Token single-use | `user-service/src/password/password.service.spec.ts` | Token values, new passwords, confirmation sequences |
 | Property 9: JWT denylist enforcement | `user-service/src/auth/auth.guard.spec.ts` | User IDs, JWT payloads, request types |
 | Property 10: Account deletion cleanup | `chat-service/src/rooms/rooms.service.spec.ts` | Users with varying room memberships and message counts |
+| Property 11: Single owner invariant | `chat-service/src/rooms/rooms.service.spec.ts` | Random sequences of role operations (grant, revoke, transfer) applied to random rooms |
+| Property 12: Role modification round-trip | `chat-service/src/rooms/rooms.service.spec.ts` | Random rooms, random members promoted/demoted |
+| Property 13: Owner-only role authorization | `chat-service/src/rooms/rooms.service.spec.ts` | Random non-owner callers (admin, member), all three role mutations |
+| Property 14: Ownership transfer state transition | `chat-service/src/rooms/rooms.service.spec.ts` | Random rooms, target members with varying prior roles (admin, member) |
+| Property 15: Remove member permission matrix | `chat-service/src/rooms/rooms.service.spec.ts` | All (caller-role, target-role) combinations, random rooms and users |
+| Property 16: Account deletion ownership gating | `chat-service/src/rooms/rooms.service.spec.ts` | Users owning varying numbers of rooms with varying member counts (0, 1, many) |
 
 ### Unit Tests
 
@@ -486,6 +619,8 @@ Each property-based test runs a minimum of **100 iterations**. Tests are tagged 
 - **JWT issuance and validation**: Correct claims, expiry, signature verification, denylist check.
 - **Reset token lifecycle**: Generation, hashing, expiry, single-use enforcement.
 - **Rate limiting**: Sliding window counter increments and threshold enforcement.
+- **Role mutations edge cases**: `grantAdmin` targeting existing admin (conflict), targeting owner (validation error), targeting non-member (not-found). `revokeAdmin` targeting non-admin (validation error). `transferOwnership` to self (validation error), to non-member (validation error).
+- **Remove member edge cases**: Self-removal (validation error), targeting owner (authorization error), targeting non-member (not-found).
 
 ### Integration Tests
 
@@ -494,6 +629,10 @@ Each property-based test runs a minimum of **100 iterations**. Tests are tagged 
 - **User registration and login**: Duplicate username, password validation, JWT returned on success.
 - **Profile update**: Bio and avatar URL persistence; file upload with MIME/size validation.
 - **Room management**: Create, invite, update (owner vs. non-owner).
+- **Role management**: grantAdmin, revokeAdmin full success/failure paths with real DB.
+- **Ownership transfer**: transferOwnership success path, atomicity verification (concurrent transfers), authorization error (non-owner caller).
+- **Remove member**: Owner removes admin, admin removes member, admin attempts to remove admin (forbidden), member attempts removal (forbidden). Verify subscription delivery stops after removal.
+- **Account deletion with ownership gating**: Deletion blocked when owning rooms with other members (verify error includes room IDs); deletion succeeds when owning only empty rooms (verify rooms are deleted); deletion succeeds when owning no rooms.
 - **Account deletion**: Denylist population, membership cleanup, message tombstoning.
 
 ### End-to-End Tests

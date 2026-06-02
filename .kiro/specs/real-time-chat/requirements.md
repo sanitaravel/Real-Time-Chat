@@ -22,7 +22,9 @@ A scalable real-time chat system delivered as a Git monorepo. The system consist
 - **Email_Service**: An external SMTP or transactional email provider used by the User_Service to deliver password-reset emails to Users.
 - **Bio**: A plain-text description of at most 300 characters that a User or Chat_Room owner may attach to a User profile or Chat_Room respectively.
 - **Avatar**: A visual representation associated with a User profile or Chat_Room, stored as either a publicly accessible URL string or an uploaded image file.
-- **Room_Owner**: The User who created a Chat_Room and holds the exclusive right to update that Chat_Room's customization fields.
+- **Room_Owner**: The User who created a Chat_Room (or received ownership via transfer) and holds the exclusive right to update that Chat_Room's customization fields, manage Admin roles, and remove any member.
+- **Room_Role**: The permission tier assigned to each member of a Chat_Room. Three tiers exist in descending order of privilege: Owner (exactly one per Chat_Room), Admin (zero or more), and Member (zero or more).
+- **Admin**: A Chat_Room member promoted by the Room_Owner who can add new members to the Chat_Room and remove existing Members, but cannot modify other Admins or the Room_Owner.
 
 ---
 
@@ -91,7 +93,7 @@ A scalable real-time chat system delivered as a Git monorepo. The system consist
 2. WHEN a create-room request is received without a valid JWT, THE Chat_Service SHALL return an authentication error.
 3. WHEN a create-room request is received with an empty, whitespace-only, or name exceeding 100 characters, THE Chat_Service SHALL return a validation error.
 4. WHEN a create-room request is received with a room name that duplicates an existing Chat_Room name, THE Chat_Service SHALL create a new Chat_Room with that name; room names are not required to be unique.
-5. THE Chat_Service SHALL record the creating User's ID as the Room_Owner at the time of Chat_Room creation and SHALL NOT change the Room_Owner thereafter.
+5. THE Chat_Service SHALL record the creating User's ID as the Room_Owner at the time of Chat_Room creation; ownership SHALL only change through an explicit `transferOwnership` mutation (see Requirement 16).
 6. WHEN an authenticated invite request is received from a current member of a Chat_Room with a non-empty, valid target User ID, THE Chat_Service SHALL create an Invitation record, add the target User as a member of the Chat_Room, and return the Invitation record ID, Chat_Room ID, and target User ID.
 7. WHEN an invite request is received from a User who is not a member of the target Chat_Room, THE Chat_Service SHALL return an authorization error without revealing whether the target User exists or is already a member.
 8. WHEN an invite request is received from a current member for a User who is already a member of the Chat_Room, THE Chat_Service SHALL return a descriptive error indicating the user is already a member; IF the invite request is received without a valid JWT, THE Chat_Service SHALL return an authentication error before checking membership status.
@@ -271,6 +273,76 @@ A scalable real-time chat system delivered as a Git monorepo. The system consist
 6. WHEN a User record is deleted, THE Chat_Service SHALL remove that User from all Chat_Room membership records; the User SHALL no longer appear as a member of any Chat_Room.
 7. WHEN a User record is deleted, THE Chat_Service SHALL terminate all active Subscription connections belonging to that User within 5 seconds of deletion.
 8. WHEN a User record is deleted, THE Chat_Service SHALL retain all Message records previously authored by that User; the sender reference on each retained Message SHALL be updated to a tombstone value (a reserved sentinel User ID representing a deleted user) so that chat history remains intact for remaining Chat_Room members.
-9. WHEN a User record is deleted and that User is the Room_Owner of one or more Chat_Rooms, THE Chat_Service SHALL set the `Room_Owner` field of each affected Chat_Room to null; the Chat_Rooms SHALL NOT be deleted.
-10. WHEN the `deleteAccount` mutation completes successfully, THE Frontend SHALL clear the JWT from browser session storage, clear all other session state, and redirect the user to the registration/login page.
-11. IF the `deleteAccount` mutation returns an error, THE Frontend SHALL display the error inline and SHALL NOT clear session storage or redirect the user.
+9. WHEN an authenticated `deleteAccount` mutation is received and the User is the Room_Owner of one or more Chat_Rooms that contain other members, THE User_Service SHALL reject the deletion with a descriptive error and SHALL return the list of Chat_Room IDs that the User still owns; the User SHALL transfer or otherwise handle ownership of each such Chat_Room before the account can be deleted.
+10. WHEN an authenticated `deleteAccount` mutation is received and the User is the Room_Owner of one or more Chat_Rooms that contain no other members, THE Chat_Service SHALL automatically delete those empty Chat_Rooms as part of the account deletion process; these empty rooms SHALL NOT block account deletion.
+11. WHEN the `deleteAccount` mutation completes successfully, THE Frontend SHALL clear the JWT from browser session storage, clear all other session state, and redirect the user to the registration/login page.
+12. IF the `deleteAccount` mutation returns an error, THE Frontend SHALL display the error inline and SHALL NOT clear session storage or redirect the user.
+
+---
+
+### Requirement 15: Room Roles (Admin Tier)
+
+**User Story:** As a room owner, I want to promote trusted members to an Admin role, so that they can help manage the room by adding and removing members without having full owner privileges.
+
+#### Acceptance Criteria
+
+1. THE Chat_Service SHALL support three Room_Role tiers for each Chat_Room membership: Owner (highest privilege), Admin, and Member (lowest privilege); exactly one User per Chat_Room SHALL hold the Owner role at any time.
+2. WHEN an authenticated `grantAdmin` mutation is received from the Room_Owner of a Chat_Room targeting a current Member of that Chat_Room, THE Chat_Service SHALL promote the target User's Room_Role from Member to Admin and return the updated membership record.
+3. WHEN an authenticated `grantAdmin` mutation is received from a User who is not the Room_Owner of the target Chat_Room, THE Chat_Service SHALL return an authorization error and SHALL NOT change any membership role.
+4. WHEN an authenticated `grantAdmin` mutation is received targeting a User who is already an Admin of that Chat_Room, THE Chat_Service SHALL return a descriptive error indicating the user is already an Admin.
+5. WHEN an authenticated `grantAdmin` mutation is received targeting the Room_Owner, THE Chat_Service SHALL return a validation error indicating the owner cannot be assigned the Admin role.
+6. WHEN an authenticated `revokeAdmin` mutation is received from the Room_Owner of a Chat_Room targeting a current Admin of that Chat_Room, THE Chat_Service SHALL demote the target User's Room_Role from Admin to Member and return the updated membership record.
+7. WHEN an authenticated `revokeAdmin` mutation is received from a User who is not the Room_Owner of the target Chat_Room, THE Chat_Service SHALL return an authorization error and SHALL NOT change any membership role.
+8. WHEN an authenticated `revokeAdmin` mutation is received targeting a User who is not currently an Admin of that Chat_Room, THE Chat_Service SHALL return a descriptive error indicating the user is not an Admin.
+9. IF a `grantAdmin` or `revokeAdmin` mutation is received without a valid JWT, THE Chat_Service SHALL return an authentication error.
+10. WHEN a `grantAdmin` or `revokeAdmin` mutation is received targeting a User ID that is not a member of the Chat_Room, THE Chat_Service SHALL return a not-found error.
+
+---
+
+### Requirement 16: Ownership Transfer
+
+**User Story:** As a room owner, I want to transfer ownership of my chat room to another member, so that I can hand over management responsibilities when I no longer want to maintain the room.
+
+#### Acceptance Criteria
+
+1. THE Chat_Service SHALL expose a `transferOwnership` mutation as an authenticated GraphQL mutation accepting a Chat_Room ID and a target User ID.
+2. WHEN an authenticated `transferOwnership` mutation is received from the Room_Owner of a Chat_Room targeting a User who is a current member of that Chat_Room, THE Chat_Service SHALL assign the Owner role to the target User and demote the previous Room_Owner to the Member role (not Admin); the Chat_Service SHALL return the updated Chat_Room record reflecting the new owner.
+3. WHEN an authenticated `transferOwnership` mutation is received from a User who is not the Room_Owner of the target Chat_Room, THE Chat_Service SHALL return an authorization error and SHALL NOT change ownership.
+4. WHEN an authenticated `transferOwnership` mutation is received targeting a User who is not a current member of the Chat_Room, THE Chat_Service SHALL return a validation error indicating the target must be an existing member.
+5. WHEN an authenticated `transferOwnership` mutation is received targeting the current Room_Owner (self-transfer), THE Chat_Service SHALL return a validation error indicating ownership cannot be transferred to oneself.
+6. IF a `transferOwnership` mutation is received without a valid JWT, THE Chat_Service SHALL return an authentication error.
+7. WHEN ownership is transferred, THE Chat_Service SHALL execute the role change atomically; at no point SHALL a Chat_Room have zero owners or two owners simultaneously.
+
+---
+
+### Requirement 17: Remove Member
+
+**User Story:** As a room owner or admin, I want to remove a member from the chat room, so that I can moderate who participates in the conversation.
+
+#### Acceptance Criteria
+
+1. THE Chat_Service SHALL expose a `removeMember` mutation as an authenticated GraphQL mutation accepting a Chat_Room ID and a target User ID.
+2. WHEN an authenticated `removeMember` mutation is received from the Room_Owner of a Chat_Room targeting any non-owner member (Admin or Member), THE Chat_Service SHALL remove the target User from the Chat_Room's membership and return a success acknowledgement.
+3. WHEN an authenticated `removeMember` mutation is received from an Admin of a Chat_Room targeting a User whose Room_Role is Member, THE Chat_Service SHALL remove the target User from the Chat_Room's membership and return a success acknowledgement.
+4. WHEN an authenticated `removeMember` mutation is received from an Admin of a Chat_Room targeting a User whose Room_Role is Admin or Owner, THE Chat_Service SHALL return an authorization error and SHALL NOT remove the target User.
+5. WHEN an authenticated `removeMember` mutation is received from a User whose Room_Role is Member (not Admin or Owner), THE Chat_Service SHALL return an authorization error and SHALL NOT remove any User.
+6. WHEN an authenticated `removeMember` mutation is received where the target User ID is the same as the requesting User (self-removal), THE Chat_Service SHALL return a validation error indicating that a user cannot remove themselves; a separate leave-room operation is required.
+7. WHEN an authenticated `removeMember` mutation is received targeting the Room_Owner, THE Chat_Service SHALL return an authorization error indicating the owner cannot be removed.
+8. WHEN an authenticated `removeMember` mutation is received targeting a User who is not a member of the Chat_Room, THE Chat_Service SHALL return a not-found error.
+9. IF a `removeMember` mutation is received without a valid JWT, THE Chat_Service SHALL return an authentication error.
+10. WHEN a member is removed from a Chat_Room, THE Chat_Service SHALL cease delivering Messages from that Chat_Room to any active Subscription belonging to the removed User.
+
+---
+
+### Requirement 18: Account Deletion Gating by Owned Rooms
+
+**User Story:** As a system administrator, I want account deletion to be blocked when the user still owns rooms with other members, so that chat rooms are never left without an owner and members are not disrupted.
+
+#### Acceptance Criteria
+
+1. WHEN an authenticated `deleteAccount` mutation is received and the User is the Room_Owner of one or more Chat_Rooms that have at least one other member, THE User_Service SHALL reject the deletion request with a descriptive error.
+2. WHEN the deletion is rejected due to owned rooms, THE User_Service SHALL include in the error response the list of Chat_Room IDs that the User still owns and that contain other members, so the User can transfer ownership before retrying.
+3. WHEN an authenticated `deleteAccount` mutation is received and the User is the Room_Owner of one or more Chat_Rooms that contain no other members (the User is the sole member), THE Chat_Service SHALL delete those Chat_Rooms automatically as part of the account deletion flow; these empty rooms SHALL NOT block the deletion.
+4. WHEN an authenticated `deleteAccount` mutation is received and the User does not own any Chat_Rooms (or all owned rooms are empty and will be auto-deleted), THE User_Service SHALL proceed with account deletion as defined in Requirement 14.
+5. THE User_Service SHALL evaluate ownership gating before performing any destructive operations; IF the gating check fails, no data SHALL be deleted or modified.
+6. WHEN the Frontend receives an account-deletion-blocked error with a list of owned room IDs, THE Frontend SHALL display the list of rooms that must be transferred and SHALL NOT clear session storage or redirect the user.

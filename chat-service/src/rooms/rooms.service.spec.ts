@@ -1056,8 +1056,7 @@ describe('Property 10: Account Deletion Cleans Up Memberships', () => {
 
       await service.handleUserDeletion(userId);
 
-      // Verify the query builder was invoked to update MessageEntity
-      expect(mockManager.createQueryBuilder).toHaveBeenCalledTimes(1);
+      // Verify the query builder was invoked to update MessageEntity (first call)
       expect(mockQueryBuilder.update).toHaveBeenCalledWith(MessageEntity);
 
       // Verify the sender_id is set to the tombstone sentinel UUID
@@ -1072,17 +1071,51 @@ describe('Property 10: Account Deletion Cleans Up Memberships', () => {
       );
 
       // Verify the update was executed
-      expect(mockQueryBuilder.execute).toHaveBeenCalledTimes(1);
+      expect(mockQueryBuilder.execute).toHaveBeenCalledTimes(2);
     },
   );
 
-  // ── Property test: both cleanup operations happen atomically ───────────
+  // ── Property test: owner_id set to null on all rooms owned by the user ─
 
   fcIt.prop(
     [fc.uuid()],
     { numRuns: 100 },
   )(
-    'both membership removal and message tombstoning happen in a single transaction',
+    'after user deletion, owner_id is set to null on all rooms owned by the user (Req 14.9)',
+    async (userId: string) => {
+      // Clear mocks before each iteration to isolate assertions
+      mockManager.createQueryBuilder.mockClear();
+      mockQueryBuilder.update.mockClear().mockReturnThis();
+      mockQueryBuilder.set.mockClear().mockReturnThis();
+      mockQueryBuilder.where.mockClear().mockReturnThis();
+      mockQueryBuilder.execute.mockClear().mockResolvedValue({ affected: 1 });
+      mockManager.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+
+      await service.handleUserDeletion(userId);
+
+      // Verify that the second createQueryBuilder call updates ChatRoomEntity
+      expect(mockQueryBuilder.update).toHaveBeenCalledWith(ChatRoomEntity);
+
+      // Verify the owner_id is set to null
+      expect(mockQueryBuilder.set).toHaveBeenCalledWith({
+        ownerId: null,
+      });
+
+      // Verify the WHERE clause targets the correct user's owned rooms
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+        'owner_id = :userId',
+        { userId },
+      );
+    },
+  );
+
+  // ── Property test: all cleanup operations happen atomically ───────────
+
+  fcIt.prop(
+    [fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'membership removal, message tombstoning, and owner nullification happen in a single transaction',
     async (userId: string) => {
       // Clear mocks before each iteration to isolate assertions
       mockDataSource.transaction.mockClear();
@@ -1104,9 +1137,9 @@ describe('Property 10: Account Deletion Cleans Up Memberships', () => {
       // Verify that exactly one transaction was used
       expect(mockDataSource.transaction).toHaveBeenCalledTimes(1);
 
-      // Verify both operations happened within the same transaction callback
+      // Verify all three operations happened within the same transaction callback
       expect(mockManager.delete).toHaveBeenCalledTimes(1);
-      expect(mockManager.createQueryBuilder).toHaveBeenCalledTimes(1);
+      expect(mockManager.createQueryBuilder).toHaveBeenCalledTimes(2);
     },
   );
 });

@@ -207,73 +207,208 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Cursor path: `before` parameter correctly filters messages
     - _Requirements: 11.2_
 
-- [ ] 16. Implement account deletion side-effects in Chat Service
-  - [ ] 16.1 Handle `user:deleted:{userId}` Redis event in Chat Service
-    - Remove user from all `room_memberships` records
+- [ ] 16. Implement account deletion side-effects in Chat Service (REWORK — old behavior replaced by ownership gating)
+  - [ ] 16.1 Rework `user:deleted:{userId}` handler to implement new ownership-gating behavior
+    - Remove the old logic that set `owner_id` to null on owned rooms
+    - When handling `user:deleted:{userId}` event: remove user from all `room_memberships` records where user is NOT an owner
     - Update all `messages` authored by the user: set `sender_id` to the tombstone sentinel UUID
-    - Set `owner_id` to null on all `chat_rooms` where the user is `Room_Owner`
+    - Delete all `chat_rooms` where the user is the sole member (owner of an empty room)
     - Terminate all active subscription connections for that user within 5 seconds
-    - _Requirements: 14.6, 14.7, 14.8, 14.9_
+    - _Requirements: 14.6, 14.7, 14.8, 14.10_
 
-- [ ] 17. Implement the React/Apollo Client Frontend
-  - [ ] 17.1 Set up React app with Apollo Client, routing, and `AuthProvider`
+- [ ] 17. Add `role` column and single-owner index to `room_memberships`
+  - [ ] 17.1 Add `room_role` enum type and `role` column to `RoomMembershipEntity`
+    - Create a new TypeORM migration adding `room_role` enum (`'owner'`, `'admin'`, `'member'`) and `role` column with default `'member'`
+    - Backfill existing memberships: set `role = 'owner'` where `user_id = chat_rooms.owner_id` for each room
+    - Update `RoomMembershipEntity` to include the `role` field typed as the enum
+    - _Requirements: 15.1_
+  - [ ] 17.2 Add partial unique index for single-owner enforcement
+    - Create `room_memberships_single_owner_idx` as `UNIQUE (room_id) WHERE role = 'owner'`
+    - This enforces at the database level that each room has exactly one owner
+    - _Requirements: 15.1, 16.7_
+
+- [ ] 18. Implement `grantAdmin` and `revokeAdmin` mutations
+  - [ ] 18.1 Implement `grantAdmin` mutation in RoomsModule
+    - Verify caller is authenticated and is the Room_Owner of the target room
+    - Verify target user is a current Member (not Admin or Owner) of the room
+    - Update target's `role` from `'member'` to `'admin'`; return updated `RoomMembership`
+    - Return `FORBIDDEN` if caller is not owner; return `CONFLICT` if target is already Admin; return `BAD_USER_INPUT` if target is Owner; return `NOT_FOUND` if target is not a member
+    - _Requirements: 15.2, 15.3, 15.4, 15.5, 15.9, 15.10_
+  - [ ] 18.2 Implement `revokeAdmin` mutation in RoomsModule
+    - Verify caller is authenticated and is the Room_Owner of the target room
+    - Verify target user is a current Admin of the room
+    - Update target's `role` from `'admin'` to `'member'`; return updated `RoomMembership`
+    - Return `FORBIDDEN` if caller is not owner; return `BAD_USER_INPUT` if target is not an Admin; return `NOT_FOUND` if target is not a member
+    - _Requirements: 15.6, 15.7, 15.8, 15.9, 15.10_
+  - [ ]* 18.3 Write property test for role modification round-trip (Property 12)
+    - **Property 12: Role Modification Round-Trip (Grant/Revoke Admin)**
+    - **Validates: Requirements 15.2, 15.6**
+    - For any member, grant then revoke returns role to 'member'; for any admin, revoke then grant returns role to 'admin'
+  - [ ]* 18.4 Write property test for owner-only role modification authorization (Property 13)
+    - **Property 13: Owner-Only Role Modification Authorization**
+    - **Validates: Requirements 15.3, 15.7, 16.3**
+    - For any non-owner caller, grantAdmin/revokeAdmin/transferOwnership is rejected with authorization error
+  - [ ]* 18.5 Write unit tests for grantAdmin/revokeAdmin edge cases
+    - Test: grantAdmin targeting existing Admin returns CONFLICT
+    - Test: grantAdmin targeting Owner returns BAD_USER_INPUT
+    - Test: grantAdmin targeting non-member returns NOT_FOUND
+    - Test: revokeAdmin targeting non-Admin returns BAD_USER_INPUT
+    - Test: revokeAdmin targeting non-member returns NOT_FOUND
+    - _Requirements: 15.4, 15.5, 15.8, 15.10_
+
+- [ ] 19. Implement `transferOwnership` mutation
+  - [ ] 19.1 Implement `transferOwnership` mutation with atomic transaction
+    - Verify caller is authenticated and is the Room_Owner
+    - Verify target is a current member of the room (any role except Owner/self)
+    - Execute within a single PostgreSQL transaction with `FOR UPDATE` on both membership rows:
+      1. Set target's role to `'owner'`
+      2. Set caller's role to `'member'` (NOT admin)
+      3. Update `chat_rooms.owner_id` to target's user ID
+    - Return `FORBIDDEN` if caller is not owner; return `BAD_USER_INPUT` if target is not a member or is the caller (self-transfer)
+    - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7_
+  - [ ]* 19.2 Write property test for ownership transfer state transition (Property 14)
+    - **Property 14: Ownership Transfer State Transition**
+    - **Validates: Requirements 16.2**
+    - After transferOwnership(room, M): M has role 'owner', old owner has role 'member', chat_rooms.owner_id = M
+  - [ ]* 19.3 Write property test for single owner invariant (Property 11)
+    - **Property 11: Single Owner Invariant**
+    - **Validates: Requirements 15.1, 16.7**
+    - For any sequence of role-modifying operations, exactly one owner exists at all times; no room has zero or two owners
+  - [ ]* 19.4 Write unit tests for transferOwnership edge cases
+    - Test: transfer to self returns BAD_USER_INPUT
+    - Test: transfer to non-member returns BAD_USER_INPUT
+    - Test: non-owner caller returns FORBIDDEN
+    - Test: transfer to admin correctly replaces admin role with owner
+    - _Requirements: 16.3, 16.4, 16.5_
+
+- [ ] 20. Implement `removeMember` mutation
+  - [ ] 20.1 Implement `removeMember` mutation with role-based permission matrix
+    - Verify caller is authenticated and is a member of the room
+    - Implement the permission matrix:
+      - Owner can remove any non-owner member (Admin or Member)
+      - Admin can remove Members only (not other Admins or Owner)
+      - Member cannot remove anyone
+    - Validate: self-removal returns BAD_USER_INPUT; targeting owner returns FORBIDDEN; targeting non-member returns NOT_FOUND
+    - On successful removal: delete the `RoomMembershipEntity` row; cease delivering messages from the room to any active subscription of the removed user
+    - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.10_
+  - [ ]* 20.2 Write property test for remove member permission matrix (Property 15)
+    - **Property 15: Remove Member Permission Matrix**
+    - **Validates: Requirements 17.2, 17.3, 17.4, 17.5**
+    - For all (caller-role, target-role) combinations: assert correct allow/deny outcome per the permission matrix
+  - [ ]* 20.3 Write unit tests for removeMember edge cases
+    - Test: self-removal returns BAD_USER_INPUT
+    - Test: targeting owner returns FORBIDDEN
+    - Test: targeting non-member returns NOT_FOUND
+    - Test: admin removing another admin returns FORBIDDEN
+    - Test: member removing anyone returns FORBIDDEN
+    - _Requirements: 17.4, 17.5, 17.6, 17.7, 17.8_
+
+- [ ] 21. Implement account deletion ownership gating
+  - [ ] 21.1 Update `deleteAccount` mutation in User Service to check room ownership
+    - Before performing any destructive operations, query Chat Service (or shared DB) for rooms where user is owner AND room has other members
+    - If blocking rooms exist: return `DeleteAccountResult { success: false, blockedByRoomIds: [...] }` and do NOT delete any data
+    - If user owns rooms with no other members (sole member): proceed with deletion; Chat Service will auto-delete those empty rooms
+    - If user owns no rooms or all owned rooms are empty: proceed with deletion normally
+    - _Requirements: 14.9, 18.1, 18.2, 18.4, 18.5_
+  - [ ]* 21.2 Write property test for account deletion ownership gating (Property 16)
+    - **Property 16: Account Deletion Ownership Gating**
+    - **Validates: Requirements 14.9, 14.10, 18.1, 18.2, 18.3, 18.4, 18.5**
+    - Users owning rooms with other members are blocked (error includes exact blocking room IDs); users owning only empty rooms proceed (rooms are deleted); users owning no rooms proceed
+  - [ ]* 21.3 Write unit tests for deleteAccount gating logic
+    - Test: user owns room with 2 other members → deletion blocked, error contains room ID
+    - Test: user owns room as sole member → deletion succeeds, room is deleted
+    - Test: user owns no rooms → deletion proceeds normally
+    - Test: user owns mix of empty and non-empty rooms → blocked by non-empty room IDs only
+    - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5_
+
+- [ ] 22. Checkpoint — Role management and ownership gating
+  - Ensure all new role management, ownership transfer, remove member, and account deletion gating tests pass, ask the user if questions arise.
+
+- [ ] 23. Write integration tests for role management and ownership features
+  - [ ]* 23.1 Write integration tests for grantAdmin/revokeAdmin (real PostgreSQL via testcontainers)
+    - Success path: owner grants admin to member, revokes admin back to member
+    - Authorization error paths: non-owner attempts grant/revoke
+    - Edge cases: grant to existing admin (CONFLICT), revoke from non-admin (BAD_USER_INPUT)
+    - _Requirements: 15.2, 15.3, 15.6, 15.7_
+  - [ ]* 23.2 Write integration tests for transferOwnership (real PostgreSQL via testcontainers)
+    - Success path: owner transfers to member, verify both roles updated atomically
+    - Atomicity verification: concurrent transfer attempts produce consistent state (single owner)
+    - Authorization error path: non-owner caller returns FORBIDDEN
+    - _Requirements: 16.2, 16.3, 16.7_
+  - [ ]* 23.3 Write integration tests for removeMember (real PostgreSQL via testcontainers)
+    - Owner removes admin: success
+    - Owner removes member: success
+    - Admin removes member: success
+    - Admin removes admin: FORBIDDEN
+    - Member removes anyone: FORBIDDEN
+    - Verify subscription delivery stops after removal
+    - _Requirements: 17.2, 17.3, 17.4, 17.5, 17.10_
+  - [ ]* 23.4 Write integration tests for account deletion with ownership gating (real PostgreSQL via testcontainers)
+    - Deletion blocked when owning rooms with other members (verify error includes room IDs)
+    - Deletion succeeds when owning only empty rooms (verify rooms are deleted)
+    - Deletion succeeds when owning no rooms
+    - _Requirements: 14.9, 14.10, 18.1, 18.2, 18.3, 18.4_
+
+- [ ] 24. Implement the React/Apollo Client Frontend
+  - [ ] 24.1 Set up React app with Apollo Client, routing, and `AuthProvider`
     - Configure Apollo Client with HTTP and WebSocket links pointing to User Service and Chat Service
     - Implement `AuthProvider`: store JWT in `sessionStorage`; check expiry before rendering any chat view; redirect to login if absent or expired
     - _Requirements: 9.2, 9.9_
-  - [ ] 17.2 Implement registration and login pages
+  - [ ] 24.2 Implement registration and login pages
     - Registration form: submit to `register` mutation; display inline validation errors
     - Login form: on success store JWT and redirect only after full success; on failure display error inline without clearing username field
     - _Requirements: 9.1, 9.2, 9.3_
-  - [ ] 17.3 Implement `SubscriptionManager` and chat layout
+  - [ ] 24.3 Implement `SubscriptionManager` and chat layout
     - On login success, open a single `messageReceived` subscription covering all rooms; display error indicator if subscription fails to open
     - Implement `RoomList` displaying rooms the authenticated user is a member of
     - On room select, load the 50 most recent messages via `messageHistory` query (no additional subscription)
     - _Requirements: 9.4, 9.5_
-  - [ ] 17.4 Implement `MessagePane` and `SendBar`
+  - [ ] 24.4 Implement `MessagePane` and `SendBar`
     - Append incoming subscription messages in sequence number order without page reload
     - Disable send button while mutation is in flight; display inline error and re-enable on failure
     - _Requirements: 9.6, 9.7_
-  - [ ] 17.5 Implement `InviteDialog` and `ProfilePage`
+  - [ ] 24.5 Implement `InviteDialog` and `ProfilePage`
     - Invite dialog: username/ID lookup + `inviteUser` mutation; display not-found error inline
     - Profile page: bio and avatar update form using `updateProfile` mutation
     - _Requirements: 9.8, 3.6, 3.8_
-  - [ ] 17.6 Implement subscription reconnection logic and account deletion redirect
+  - [ ] 24.6 Implement subscription reconnection logic and account deletion redirect
     - On unexpected subscription disconnect, attempt reconnect and display reconnecting indicator; on restore, resume all room messages without user action
     - On successful `deleteAccount`, clear JWT and all session state from `sessionStorage` and redirect to login; on error, display inline without clearing session
-    - _Requirements: 9.10, 14.10, 14.11_
+    - On account deletion blocked error, display the list of owned room IDs that must be transferred
+    - _Requirements: 9.10, 14.11, 14.12, 18.6_
 
-- [ ] 18. Checkpoint — Frontend
+- [ ] 25. Checkpoint — Frontend
   - Ensure the Frontend builds without errors and all component tests pass, ask the user if questions arise.
 
-- [ ] 19. Write end-to-end test
-  - [ ]* 19.1 Write E2E test: two-user real-time delivery flow
+- [ ] 26. Write end-to-end test
+  - [ ]* 26.1 Write E2E test: two-user real-time delivery flow
     - Create two users, create a room, invite the second user, send a message as the first user, assert the second user receives the identical message via subscription within 2 seconds
     - Use `testcontainers` or a Docker Compose test profile with real PostgreSQL and Redis
     - _Requirements: 11.3_
-  - [ ]* 19.2 Write E2E test: subscription reconnection
+  - [ ]* 26.2 Write E2E test: subscription reconnection
     - Drop the WebSocket connection, reconnect, assert messages sent during the disconnect gap are retrievable via history query and not re-delivered via subscription
     - _Requirements: 9.10_
 
-- [ ] 20. Implement Docker Compose orchestration
-  - [ ] 20.1 Write `docker-compose.yml` with all services and health checks
+- [ ] 27. Implement Docker Compose orchestration
+  - [ ] 27.1 Write `docker-compose.yml` with all services and health checks
     - Define services: PostgreSQL, Redis, `user-service` (2 replicas), `chat-service` (2 replicas), `frontend`
     - Add a migration init container that runs TypeORM migrations; gate backend service startup on migration success via `depends_on: condition: service_completed_successfully`
     - Set `healthcheck` on each backend service: mark failed if not accepting traffic within 30 seconds
     - Expose Frontend on port 3000; provide default env var values sufficient to start without additional configuration
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
-  - [ ] 20.2 Write `Dockerfile` for User Service, Chat Service, and Frontend
+  - [ ] 27.2 Write `Dockerfile` for User Service, Chat Service, and Frontend
     - Multi-stage builds; production images contain only compiled output and runtime dependencies
     - _Requirements: 10.2_
 
-- [ ] 21. Write README
-  - [ ] 21.1 Write `README.md` with setup instructions, architecture description, testing guide, and trade-offs
+- [ ] 28. Write README
+  - [ ] 28.1 Write `README.md` with setup instructions, architecture description, testing guide, and trade-offs
     - Step-by-step startup instructions: prerequisites (Docker, Docker Compose), `docker-compose up`, verification at `http://localhost:3000`
     - Architecture section: roles of each service, how Redis enables multi-instance fan-out, how `SELECT … FOR UPDATE` on `room_sequences` guarantees sequence number ordering
     - Testing section: exact command to run the test suite; description of a passing result
     - Trade-offs section: sequence number strategy and consistency guarantees; dependency on Redis for cross-instance correctness
     - _Requirements: 12.1, 12.2, 12.3, 12.4_
 
-- [ ] 22. Final checkpoint — Ensure all tests pass
+- [ ] 29. Final checkpoint — Ensure all tests pass
   - Ensure all unit, property, integration, and E2E tests pass, ask the user if questions arise.
 
 ---
@@ -287,6 +422,9 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
 - Integration tests use `testcontainers` for real PostgreSQL and Redis instances
 - The tombstone sentinel UUID for deleted users must be a well-known constant defined in `shared/`
 - The `user:deleted:{userId}` Redis event is the coordination mechanism between User Service and Chat Service for account deletion side-effects
+- Task 16 was reworked: the old behavior (set `owner_id` to null on owned rooms) is replaced by ownership gating in the User Service (task 21) and auto-deletion of empty owned rooms in the Chat Service event handler (task 16.1)
+- The `room_role` enum and `role` column (task 17) must be migrated before any role-related mutations can function
+- The partial unique index `room_memberships_single_owner_idx` provides a database-level guarantee that the single-owner invariant cannot be violated
 
 ---
 
@@ -303,13 +441,21 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     { "id": 5, "tasks": ["11.2", "11.3", "11.4", "12.1"] },
     { "id": 6, "tasks": ["11.5", "11.6", "12.2", "12.3"] },
     { "id": 7, "tasks": ["13.1", "15.1", "15.2"] },
-    { "id": 8, "tasks": ["16.1", "17.1"] },
-    { "id": 9, "tasks": ["17.2", "17.3"] },
-    { "id": 10, "tasks": ["17.4", "17.5"] },
-    { "id": 11, "tasks": ["17.6"] },
-    { "id": 12, "tasks": ["19.1", "19.2", "20.1"] },
-    { "id": 13, "tasks": ["20.2"] },
-    { "id": 14, "tasks": ["21.1"] }
+    { "id": 8, "tasks": ["17.1"] },
+    { "id": 9, "tasks": ["17.2", "16.1"] },
+    { "id": 10, "tasks": ["18.1", "18.2"] },
+    { "id": 11, "tasks": ["18.3", "18.4", "18.5", "19.1"] },
+    { "id": 12, "tasks": ["19.2", "19.3", "19.4", "20.1"] },
+    { "id": 13, "tasks": ["20.2", "20.3", "21.1"] },
+    { "id": 14, "tasks": ["21.2", "21.3"] },
+    { "id": 15, "tasks": ["23.1", "23.2", "23.3", "23.4"] },
+    { "id": 16, "tasks": ["24.1"] },
+    { "id": 17, "tasks": ["24.2", "24.3"] },
+    { "id": 18, "tasks": ["24.4", "24.5"] },
+    { "id": 19, "tasks": ["24.6"] },
+    { "id": 20, "tasks": ["26.1", "26.2", "27.1"] },
+    { "id": 21, "tasks": ["27.2"] },
+    { "id": 22, "tasks": ["28.1"] }
   ]
 }
 ```

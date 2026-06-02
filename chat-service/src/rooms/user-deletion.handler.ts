@@ -1,0 +1,53 @@
+// AI-generated: Event handler for user:deleted:{userId} Redis events — database cleanup
+import { Injectable, Logger } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
+import {
+  BROKER_USER_DELETED,
+  BrokerUserDeletedPayload,
+} from '../broker/broker.events';
+import { RoomsService } from './rooms.service';
+
+/**
+ * UserDeletionHandler listens for `BROKER_USER_DELETED` events emitted by the
+ * BrokerService when a `user:deleted:{userId}` message is received via Redis Pub/Sub.
+ *
+ * When triggered, it delegates to `RoomsService.handleUserDeletion()` which performs
+ * the following atomic database cleanup:
+ * - Removes the user from all `room_memberships` records (Req 14.6)
+ * - Updates all messages authored by the user: sets `sender_id` to the tombstone sentinel UUID (Req 14.8)
+ * - Sets `owner_id` to null on all `chat_rooms` where the user is Room_Owner (Req 14.9)
+ *
+ * Subscription termination (Req 14.7) is handled separately by `SubscriptionsService`.
+ *
+ * Requirements: 14.6, 14.7, 14.8, 14.9
+ */
+@Injectable()
+export class UserDeletionHandler {
+  private readonly logger = new Logger(UserDeletionHandler.name);
+
+  constructor(private readonly roomsService: RoomsService) {}
+
+  /**
+   * Handles the `BROKER_USER_DELETED` event by performing database cleanup.
+   *
+   * This handler runs alongside the SubscriptionsService handler which terminates
+   * active WebSocket connections. Both handlers are triggered by the same event
+   * ensuring the 5-second window requirement for subscription termination (Req 14.7).
+   *
+   * @param payload - Contains the userId of the deleted user.
+   */
+  @OnEvent(BROKER_USER_DELETED)
+  async handleUserDeleted(payload: BrokerUserDeletedPayload): Promise<void> {
+    const { userId } = payload;
+    this.logger.log(`Handling user deletion cleanup for userId: ${userId}`);
+
+    try {
+      await this.roomsService.handleUserDeletion(userId);
+    } catch (error) {
+      this.logger.error(
+        `Failed to handle user deletion for userId ${userId}: ${(error as Error).message}`,
+        (error as Error).stack,
+      );
+    }
+  }
+}
