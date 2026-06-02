@@ -45,6 +45,9 @@ import { RoomSequenceEntity } from './messages/entities/room-sequence.entity';
             'JWT_SECRET is required — Chat Service cannot validate JWTs without a signing secret.',
         }),
         REDIS_URL: Joi.string().default('redis://localhost:6379'),
+        USER_SERVICE_DATABASE_URL: Joi.string().default(
+          'postgresql://postgres:postgres@localhost:5432/user_service',
+        ),
       }),
       validationOptions: {
         abortEarly: true,

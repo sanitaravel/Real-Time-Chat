@@ -48,6 +48,6 @@ import { RedisProvider } from './redis.provider';
     AuthService,
     JwtSecretHealthService,
   ],
-  exports: [AuthService, JwtAuthGuard, DenylistService, JwtModule],
+  exports: [AuthService, JwtAuthGuard, DenylistService, JwtModule, RedisProvider],
 })
 export class AuthModule {}
