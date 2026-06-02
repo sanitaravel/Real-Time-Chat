@@ -1,17 +1,29 @@
-// AI-generated: Root AppModule wiring ConfigModule with Joi validation and AuthModule
+// AI-generated: Root AppModule wiring ConfigModule, TypeOrmModule, GraphQLModule, AuthModule, and RoomsModule
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { GraphQLModule } from '@nestjs/graphql';
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import * as Joi from 'joi';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { RoomsModule } from './rooms/rooms.module';
+import { ChatRoomEntity } from './rooms/entities/chat-room.entity';
+import { RoomMembershipEntity } from './rooms/entities/room-membership.entity';
+import { InvitationEntity } from './rooms/entities/invitation.entity';
+import { MessageEntity } from './messages/entities/message.entity';
+import { RoomSequenceEntity } from './messages/entities/room-sequence.entity';
 
 /**
  * Root application module for the Chat Service.
  *
  * Wires up:
  * - ConfigModule (global, reads .env, validates required env vars with Joi)
+ * - TypeOrmModule (async, reads DATABASE_URL from ConfigService)
+ * - GraphQLModule (code-first, Apollo Server 5)
  * - AuthModule (JWT validation guard, denylist, startup health check)
+ * - RoomsModule (chat room creation and management)
  */
 @Module({
   imports: [
@@ -40,7 +52,46 @@ import { AuthModule } from './auth/auth.module';
       },
     }),
 
+    // TypeORM async configuration — reads DATABASE_URL from environment.
+    // Never use synchronize: true — always run explicit migrations.
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: 'postgres' as const,
+        url: config.getOrThrow<string>('DATABASE_URL'),
+        entities: [
+          ChatRoomEntity,
+          RoomMembershipEntity,
+          InvitationEntity,
+          MessageEntity,
+          RoomSequenceEntity,
+        ],
+        migrations: [__dirname + '/migrations/*.js'],
+        synchronize: false,
+        logging: config.get<string>('NODE_ENV') !== 'test',
+      }),
+    }),
+
+    // GraphQL module — code-first schema generation via Apollo Server 5
+    GraphQLModule.forRoot<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      autoSchemaFile: true,
+      sortSchema: true,
+      playground: false,
+      introspection: true,
+      // AI-generated: Expose the HTTP request in the GraphQL context for JwtAuthGuard
+      context: ({ req }: { req: unknown }) => ({ req }),
+      formatError: (error) => ({
+        message: error.message,
+        extensions: {
+          code: error.extensions?.['code'] ?? 'INTERNAL_SERVER_ERROR',
+        },
+      }),
+    }),
+
     AuthModule,
+    RoomsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

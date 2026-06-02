@@ -114,7 +114,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 2.5, 14.5_
 
 - [ ] 10. Implement Chat Service — RoomsModule
-  - [ ] 10.1 Implement `createRoom` mutation
+  - [x] 10.1 Implement `createRoom` mutation
     - Validate room name (non-empty, ≤ 100 chars, not whitespace-only); create `ChatRoomEntity` and `RoomMembershipEntity`; create `RoomSequenceEntity` row; set `ownerId`
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
   - [ ] 10.2 Implement `inviteUser` mutation
