@@ -7,12 +7,12 @@ import * as fc from 'fast-check';
 import { it as fcIt } from '@fast-check/jest';
 import { MessagesService } from './messages.service';
 import { MessageEntity } from './entities/message.entity';
-import { REDIS_CLIENT } from '../auth/redis.provider';
+import { BrokerService } from '../broker/broker.service';
 
 describe('MessagesService', () => {
   let service: MessagesService;
   let mockDataSource: Partial<DataSource>;
-  let mockRedisClient: { publish: jest.Mock };
+  let mockBrokerService: { publishMessage: jest.Mock };
   let mockManager: Record<string, jest.Mock>;
   let mockMembershipRepo: { findOne: jest.Mock };
   let mockMessageRepo: { createQueryBuilder: jest.Mock };
@@ -33,8 +33,8 @@ describe('MessagesService', () => {
       transaction: jest.fn(),
     };
 
-    mockRedisClient = {
-      publish: jest.fn(),
+    mockBrokerService = {
+      publishMessage: jest.fn(),
     };
 
     mockMessageRepo = {
@@ -46,7 +46,7 @@ describe('MessagesService', () => {
         MessagesService,
         { provide: DataSource, useValue: mockDataSource },
         { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
-        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+        { provide: BrokerService, useValue: mockBrokerService },
       ],
     }).compile();
 
@@ -119,7 +119,7 @@ describe('MessagesService', () => {
         },
       );
 
-      mockRedisClient.publish.mockResolvedValue(1);
+      mockBrokerService.publishMessage.mockResolvedValue(undefined);
 
       const result = await service.sendMessage(senderId, validInput);
 
@@ -128,13 +128,18 @@ describe('MessagesService', () => {
       expect(result.text).toBe(validInput.text);
       expect(result.roomId).toBe(validInput.roomId);
       expect(result.senderId).toBe(senderId);
-      expect(mockRedisClient.publish).toHaveBeenCalledWith(
-        `chat:room:${validInput.roomId}`,
-        expect.any(String),
+      expect(mockBrokerService.publishMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: savedMessage.id,
+          roomId: validInput.roomId,
+          senderId,
+          text: validInput.text,
+          sequenceNumber: 1,
+        }),
       );
     });
 
-    it('throws SERVICE_UNAVAILABLE if Redis publish returns 0 receivers', async () => {
+    it('throws SERVICE_UNAVAILABLE if broker publish fails', async () => {
       mockMembershipRepo.findOne.mockResolvedValue({ roomId: validInput.roomId, userId: senderId });
 
       const savedMessage = {
@@ -172,60 +177,12 @@ describe('MessagesService', () => {
         },
       );
 
-      // Redis publish returns 0 (no subscribers)
-      mockRedisClient.publish.mockResolvedValue(0);
-
-      await expect(service.sendMessage(senderId, validInput)).rejects.toThrow(
-        GraphQLError,
+      // BrokerService throws SERVICE_UNAVAILABLE
+      mockBrokerService.publishMessage.mockRejectedValue(
+        new GraphQLError('Message persisted but real-time delivery unavailable', {
+          extensions: { code: 'SERVICE_UNAVAILABLE' },
+        }),
       );
-
-      try {
-        await service.sendMessage(senderId, validInput);
-      } catch (error) {
-        expect((error as GraphQLError).extensions?.['code']).toBe('SERVICE_UNAVAILABLE');
-      }
-    });
-
-    it('throws SERVICE_UNAVAILABLE if Redis publish throws an error', async () => {
-      mockMembershipRepo.findOne.mockResolvedValue({ roomId: validInput.roomId, userId: senderId });
-
-      const savedMessage = {
-        id: '33333333-3333-3333-3333-333333333333',
-        roomId: validInput.roomId,
-        senderId,
-        text: validInput.text,
-        sequenceNumber: '1',
-        createdAt: new Date('2024-01-01T00:00:00.000Z'),
-      };
-
-      const mockGetOne = jest.fn().mockResolvedValue({ roomId: validInput.roomId, seq: '0' });
-      const mockWhere = jest.fn().mockReturnValue({ getOne: mockGetOne });
-      const mockSetLock = jest.fn().mockReturnValue({ where: mockWhere });
-      const mockSelectQb = { setLock: mockSetLock };
-
-      const mockExecute = jest.fn().mockResolvedValue({});
-      const mockUpdateWhere = jest.fn().mockReturnValue({ execute: mockExecute });
-      const mockSet = jest.fn().mockReturnValue({ where: mockUpdateWhere });
-      const mockUpdate = jest.fn().mockReturnValue({ set: mockSet });
-      const mockUpdateQb = { update: mockUpdate };
-
-      mockManager.createQueryBuilder = jest.fn()
-        .mockImplementation((...args: unknown[]) => {
-          if (args.length > 0) return mockSelectQb;
-          return mockUpdateQb;
-        });
-
-      mockManager.create = jest.fn().mockReturnValue(savedMessage);
-      mockManager.save = jest.fn().mockResolvedValue(savedMessage);
-
-      (mockDataSource.transaction as jest.Mock).mockImplementation(
-        async (cb: (manager: typeof mockManager) => Promise<unknown>) => {
-          return cb(mockManager);
-        },
-      );
-
-      // Redis publish throws
-      mockRedisClient.publish.mockRejectedValue(new Error('Connection refused'));
 
       await expect(service.sendMessage(senderId, validInput)).rejects.toThrow(
         GraphQLError,
@@ -395,7 +352,7 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
 
   let service: MessagesService;
   let mockDataSource: Record<string, jest.Mock>;
-  let mockRedisClient: { publish: jest.Mock };
+  let mockBrokerService: { publishMessage: jest.Mock };
   let mockMembershipRepo: { findOne: jest.Mock };
 
   beforeEach(async () => {
@@ -408,8 +365,8 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
       transaction: jest.fn(),
     };
 
-    mockRedisClient = {
-      publish: jest.fn(),
+    mockBrokerService = {
+      publishMessage: jest.fn(),
     };
 
     const mockMessageRepo = {
@@ -421,7 +378,7 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
         MessagesService,
         { provide: DataSource, useValue: mockDataSource },
         { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
-        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+        { provide: BrokerService, useValue: mockBrokerService },
       ],
     }).compile();
 
@@ -445,8 +402,8 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
       // All senders are members of the room
       mockMembershipRepo.findOne.mockResolvedValue({ roomId, userId: senderId });
 
-      // Redis publish succeeds for all messages
-      mockRedisClient.publish.mockResolvedValue(1);
+      // Broker publish succeeds for all messages
+      mockBrokerService.publishMessage.mockResolvedValue(undefined);
 
       // Mock the transaction to simulate atomic sequence assignment
       mockDataSource.transaction.mockImplementation(
@@ -531,8 +488,8 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
       // All senders are members
       mockMembershipRepo.findOne.mockResolvedValue({ roomId, userId: 'any' });
 
-      // Redis publish succeeds
-      mockRedisClient.publish.mockResolvedValue(1);
+      // Broker publish succeeds
+      mockBrokerService.publishMessage.mockResolvedValue(undefined);
 
       // Mock serialized transaction
       mockDataSource.transaction.mockImplementation(
@@ -688,8 +645,8 @@ describe('Property 5: Invalid Message Text Rejection', () => {
         transaction: jest.fn(),
       };
 
-      const mockRedisClient = {
-        publish: jest.fn(),
+      const mockBrokerSvc = {
+        publishMessage: jest.fn(),
       };
 
       const mockMessageRepo = {
@@ -701,7 +658,7 @@ describe('Property 5: Invalid Message Text Rejection', () => {
           MessagesService,
           { provide: DataSource, useValue: mockDataSource },
           { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
-          { provide: REDIS_CLIENT, useValue: mockRedisClient },
+          { provide: BrokerService, useValue: mockBrokerSvc },
         ],
       }).compile();
 
@@ -866,8 +823,8 @@ describe('Property 3: Message History Ordering and Limit', () => {
       createQueryBuilder: jest.fn(),
     };
 
-    const mockRedisClient = {
-      publish: jest.fn(),
+    const mockBrokerSvc = {
+      publishMessage: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -875,7 +832,7 @@ describe('Property 3: Message History Ordering and Limit', () => {
         MessagesService,
         { provide: DataSource, useValue: mockDataSource },
         { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
-        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+        { provide: BrokerService, useValue: mockBrokerSvc },
       ],
     }).compile();
 
@@ -1031,8 +988,8 @@ describe('Property 4: Message History Cursor Filtering', () => {
       createQueryBuilder: jest.fn(),
     };
 
-    const mockRedisClient = {
-      publish: jest.fn(),
+    const mockBrokerSvc = {
+      publishMessage: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -1040,7 +997,7 @@ describe('Property 4: Message History Cursor Filtering', () => {
         MessagesService,
         { provide: DataSource, useValue: mockDataSource },
         { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
-        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+        { provide: BrokerService, useValue: mockBrokerSvc },
       ],
     }).compile();
 

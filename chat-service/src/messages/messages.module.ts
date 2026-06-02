@@ -8,6 +8,7 @@ import { MessagesService } from './messages.service';
 import { MessagesResolver } from './messages.resolver';
 import { MessageSerializer } from './message.serializer';
 import { AuthModule } from '../auth/auth.module';
+import { BrokerModule } from '../broker/broker.module';
 
 /**
  * MessagesModule provides message persistence and real-time delivery functionality.
@@ -18,6 +19,7 @@ import { AuthModule } from '../auth/auth.module';
  * - `MessagesResolver` — GraphQL resolver exposing the `sendMessage` mutation
  * - `MessageSerializer` — serializer for converting `MessageEntity` to/from `BrokerMessageEvent` JSON
  * - `AuthModule` — provides `JwtAuthGuard` and Redis client for Pub/Sub publishing
+ * - `BrokerModule` — provides `BrokerService` for Redis Pub/Sub publishing
  *
  * Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 6.1, 6.5, 6.7, 8.2
  */
@@ -29,6 +31,7 @@ import { AuthModule } from '../auth/auth.module';
       RoomMembershipEntity,
     ]),
     AuthModule,
+    BrokerModule,
   ],
   providers: [MessagesService, MessagesResolver, MessageSerializer],
   exports: [MessagesService, MessageSerializer],

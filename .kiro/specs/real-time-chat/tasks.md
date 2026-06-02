@@ -169,7 +169,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - **Validates: Requirements 7.4**
     - For any room and any `before` cursor, every returned message has sequence_number strictly less than the cursor
 
-- [ ] 12. Implement Chat Service — message serializer and BrokerModule
+- [x] 12. Implement Chat Service — message serializer and BrokerModule
   - [x] 12.1 Implement `MessageSerializer` (serialize/deserialize `BrokerMessageEvent`)
     - Serialize `MessageEntity` → `BrokerMessageEvent` JSON; deserialize back to typed object
     - _Requirements: 6.1, 6.5_
@@ -177,7 +177,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - **Property 2: Message Serialization Round-Trip**
     - **Validates: Requirements 11.4**
     - For any valid Message object, serialize then deserialize produces an object with identical id, sequenceNumber, senderId, text, and createdAt fields
-  - [ ] 12.3 Implement `BrokerModule` (Redis Pub/Sub publisher and subscriber)
+  - [x] 12.3 Implement `BrokerModule` (Redis Pub/Sub publisher and subscriber)
     - Publisher: `PUBLISH chat:room:{roomId}` with `BrokerMessageEvent` payload; surface error if Redis is unavailable
     - Subscriber: subscribe to `chat:room:{roomId}` channels; emit deserialized events to `SubscriptionsModule`
     - Subscribe to `user:memberships:{userId}` channel to handle dynamic room joins on active subscriptions

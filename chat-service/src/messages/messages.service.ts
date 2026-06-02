@@ -1,20 +1,16 @@
-// AI-generated: MessagesService implementing sendMessage with atomic sequence number assignment and Redis Pub/Sub
-import { Injectable, Inject, Logger } from '@nestjs/common';
+// AI-generated: MessagesService implementing sendMessage with atomic sequence number assignment and BrokerService
+import { Injectable } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import Redis from 'ioredis';
-import {
-  REDIS_CHAT_ROOM_CHANNEL_PREFIX,
-  BrokerMessageEvent,
-} from '@real-time-chat/shared';
-import { REDIS_CLIENT } from '../auth/redis.provider';
+import { BrokerMessageEvent } from '@real-time-chat/shared';
 import { MessageEntity } from './entities/message.entity';
 import { RoomSequenceEntity } from './entities/room-sequence.entity';
 import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
 import { SendMessageInput } from './dto/send-message.input';
 import { MessageHistoryArgs } from './dto/message-history.args';
 import { Message } from './models/message.model';
+import { BrokerService } from '../broker/broker.service';
 
 /**
  * MessagesService handles message persistence with atomic sequence number assignment.
@@ -32,15 +28,12 @@ import { Message } from './models/message.model';
  */
 @Injectable()
 export class MessagesService {
-  private readonly logger = new Logger(MessagesService.name);
-
   constructor(
     @InjectDataSource()
     private readonly dataSource: DataSource,
     @InjectRepository(MessageEntity)
     private readonly messageRepository: Repository<MessageEntity>,
-    @Inject(REDIS_CLIENT)
-    private readonly redisClient: Redis,
+    private readonly brokerService: BrokerService,
   ) {}
 
   /**
@@ -103,7 +96,7 @@ export class MessagesService {
       return manager.save(MessageEntity, message);
     });
 
-    // Step 3: Publish BrokerMessageEvent to Redis after commit (Req 6.5, 6.7)
+    // Step 3: Publish BrokerMessageEvent via BrokerService after commit (Req 6.5, 6.7)
     const brokerEvent: BrokerMessageEvent = {
       id: savedMessage.id,
       roomId: savedMessage.roomId,
@@ -113,39 +106,7 @@ export class MessagesService {
       createdAt: savedMessage.createdAt.toISOString(),
     };
 
-    const channel = `${REDIS_CHAT_ROOM_CHANNEL_PREFIX}:${roomId}`;
-
-    try {
-      const receivers = await this.redisClient.publish(
-        channel,
-        JSON.stringify(brokerEvent),
-      );
-
-      if (receivers === 0) {
-        this.logger.warn(
-          `No Redis subscribers received message ${savedMessage.id} on channel ${channel}`,
-        );
-        // Per design: return SERVICE_UNAVAILABLE if no ACK (no subscribers received the message)
-        throw new GraphQLError(
-          'Message persisted but real-time delivery unavailable',
-          { extensions: { code: 'SERVICE_UNAVAILABLE' } },
-        );
-      }
-    } catch (error) {
-      // Re-throw GraphQLErrors (e.g., our own SERVICE_UNAVAILABLE)
-      if (error instanceof GraphQLError) {
-        throw error;
-      }
-      // Redis connection/publish failure
-      this.logger.error(
-        `Redis publish failed for message ${savedMessage.id}: ${(error as Error).message}`,
-        (error as Error).stack,
-      );
-      throw new GraphQLError(
-        'Message persisted but real-time delivery unavailable',
-        { extensions: { code: 'SERVICE_UNAVAILABLE' } },
-      );
-    }
+    await this.brokerService.publishMessage(brokerEvent);
 
     // Step 4: Return the message model
     return this.toModel(savedMessage);
