@@ -27,7 +27,12 @@ import { RedisPubProvider, RedisSubProvider } from './redis-pubsub.provider';
  */
 @Module({
   imports: [EventEmitterModule.forRoot()],
-  providers: [RedisPubProvider, RedisSubProvider, MessageSerializer, BrokerService],
+  providers: [
+    RedisPubProvider,
+    RedisSubProvider,
+    MessageSerializer,
+    BrokerService,
+  ],
   exports: [BrokerService],
 })
 export class BrokerModule {}

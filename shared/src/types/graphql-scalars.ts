@@ -26,16 +26,12 @@ export function serializeDateTime(value: unknown): string {
   if (typeof value === 'string') {
     const date = new Date(value);
     if (isNaN(date.getTime())) {
-      throw new TypeError(
-        `DateTime scalar cannot serialize an invalid date string: "${value}"`,
-      );
+      throw new TypeError(`DateTime scalar cannot serialize an invalid date string: "${value}"`);
     }
     return date.toISOString();
   }
 
-  throw new TypeError(
-    `DateTime scalar cannot serialize value of type "${typeof value}"`,
-  );
+  throw new TypeError(`DateTime scalar cannot serialize value of type "${typeof value}"`);
 }
 
 /**
@@ -47,16 +43,12 @@ export function serializeDateTime(value: unknown): string {
  */
 export function parseDateTime(value: unknown): string {
   if (typeof value !== 'string') {
-    throw new TypeError(
-      `DateTime scalar can only parse string values, got "${typeof value}"`,
-    );
+    throw new TypeError(`DateTime scalar can only parse string values, got "${typeof value}"`);
   }
 
   const date = new Date(value);
   if (isNaN(date.getTime())) {
-    throw new TypeError(
-      `DateTime scalar cannot parse an invalid date string: "${value}"`,
-    );
+    throw new TypeError(`DateTime scalar cannot parse an invalid date string: "${value}"`);
   }
 
   return date.toISOString();

@@ -1,5 +1,9 @@
 // AI-generated: JwtAuthGuard extending AuthGuard('jwt') with UNAUTHENTICATED error code
-import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  ExecutionContext,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 
 /**

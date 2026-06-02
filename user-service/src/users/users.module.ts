@@ -21,11 +21,7 @@ import { UsersService } from './users.service';
  * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 3.6–3.16, 14.9, 18.1, 18.2
  */
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([UserEntity]),
-    AuthModule,
-    FileModule,
-  ],
+  imports: [TypeOrmModule.forFeature([UserEntity]), AuthModule, FileModule],
   providers: [UsersService, UsersResolver, RoomOwnershipService],
   exports: [TypeOrmModule, UsersService],
 })

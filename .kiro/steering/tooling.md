@@ -16,21 +16,21 @@ npm install -g @nestjs/cli
 
 ### Common Commands
 
-| Task | Command |
-|---|---|
-| Create a new NestJS app | `nest new <app-name>` |
-| Generate a module | `nest g module <name>` |
-| Generate a service | `nest g service <name>` |
-| Generate a controller | `nest g controller <name>` |
-| Generate a resolver (GraphQL) | `nest g resolver <name>` |
-| Generate a guard | `nest g guard <name>` |
-| Generate a middleware | `nest g middleware <name>` |
-| Generate a pipe | `nest g pipe <name>` |
-| Generate a decorator | `nest g decorator <name>` |
-| Generate a filter | `nest g filter <name>` |
-| Generate an interceptor | `nest g interceptor <name>` |
-| Generate a gateway (WebSocket) | `nest g gateway <name>` |
-| Generate a resource (CRUD) | `nest g resource <name>` |
+| Task                           | Command                     |
+| ------------------------------ | --------------------------- |
+| Create a new NestJS app        | `nest new <app-name>`       |
+| Generate a module              | `nest g module <name>`      |
+| Generate a service             | `nest g service <name>`     |
+| Generate a controller          | `nest g controller <name>`  |
+| Generate a resolver (GraphQL)  | `nest g resolver <name>`    |
+| Generate a guard               | `nest g guard <name>`       |
+| Generate a middleware          | `nest g middleware <name>`  |
+| Generate a pipe                | `nest g pipe <name>`        |
+| Generate a decorator           | `nest g decorator <name>`   |
+| Generate a filter              | `nest g filter <name>`      |
+| Generate an interceptor        | `nest g interceptor <name>` |
+| Generate a gateway (WebSocket) | `nest g gateway <name>`     |
+| Generate a resource (CRUD)     | `nest g resource <name>`    |
 
 ### Flags
 

@@ -17,7 +17,8 @@ import { ObjectType, Field, ID } from '@nestjs/graphql';
 export class DeleteAccountResult {
   /** Whether the account was successfully deleted. */
   @Field(() => Boolean, {
-    description: 'True if the account was successfully deleted, false if blocked.',
+    description:
+      'True if the account was successfully deleted, false if blocked.',
   })
   success!: boolean;
 

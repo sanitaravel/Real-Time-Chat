@@ -15,7 +15,6 @@ Build a **real-time chat** system with two backend services and one frontend. Th
 - React UI to interact with both services.
 - Show chat history, allow sending/receiving messages in real time.
 
-
 ### Core Functionality
 
 - Users can join chats by invitations, send messages, and see new messages live.
@@ -38,15 +37,15 @@ Build a **real-time chat** system with two backend services and one frontend. Th
 - Git mono repo with backend and frontend code.
 - Docker setup (`docker-compose.yml`) to start the whole system locally with multipleinstances.
 - README:
-    - How to run the system.
-    - Architecture and design choices.
-    - Testing approach.
-    - (Optional) any trade-offs or limitations.
+  - How to run the system.
+  - Architecture and design choices.
+  - Testing approach.
+  - (Optional) any trade-offs or limitations.
 
 ## Notes
 
 - Feel free to make additional design decisions.
 - Optimize where possible.
 - AI usage is welcome and supported:
-    - Please add a short comment in the code where AI-generated code was used.
-    - Be ready to explain the architectural or technical decisions behind that code.
+  - Please add a short comment in the code where AI-generated code was used.
+  - Be ready to explain the architectural or technical decisions behind that code.

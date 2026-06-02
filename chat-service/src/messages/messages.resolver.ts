@@ -6,7 +6,6 @@ import { JwtPayload } from '@real-time-chat/shared';
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 
-
 import { MessageHistoryArgs } from './dto/message-history.args';
 import { SendMessageInput } from './dto/send-message.input';
 import { MessagesService } from './messages.service';
@@ -36,7 +35,8 @@ export class MessagesResolver {
    * Requirements: 7.1, 7.2, 7.3, 7.4, 7.5
    */
   @Query(() => [Message], {
-    description: 'Retrieve message history for a chat room with cursor pagination.',
+    description:
+      'Retrieve message history for a chat room with cursor pagination.',
   })
   @UseGuards(JwtAuthGuard)
   async messageHistory(
@@ -61,7 +61,8 @@ export class MessagesResolver {
    * Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 6.5, 6.7, 8.2
    */
   @Mutation(() => Message, {
-    description: 'Send a message to a chat room. The sender must be a room member.',
+    description:
+      'Send a message to a chat room. The sender must be a room member.',
   })
   @UseGuards(JwtAuthGuard)
   async sendMessage(

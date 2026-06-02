@@ -51,7 +51,10 @@ describe('MessagesService', () => {
       providers: [
         MessagesService,
         { provide: DataSource, useValue: mockDataSource },
-        { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
+        {
+          provide: getRepositoryToken(MessageEntity),
+          useValue: mockMessageRepo,
+        },
         { provide: BrokerService, useValue: mockBrokerService },
       ],
     }).compile();
@@ -82,7 +85,10 @@ describe('MessagesService', () => {
     });
 
     it('assigns a sequence number atomically and persists the message', async () => {
-      mockMembershipRepo.findOne.mockResolvedValue({ roomId: validInput.roomId, userId: senderId });
+      mockMembershipRepo.findOne.mockResolvedValue({
+        roomId: validInput.roomId,
+        userId: senderId,
+      });
 
       const savedMessage = {
         id: '33333333-3333-3333-3333-333333333333',
@@ -94,19 +100,24 @@ describe('MessagesService', () => {
       };
 
       // Mock the query builder chain for SELECT ... FOR UPDATE
-      const mockGetOne = jest.fn().mockResolvedValue({ roomId: validInput.roomId, seq: '0' });
+      const mockGetOne = jest
+        .fn()
+        .mockResolvedValue({ roomId: validInput.roomId, seq: '0' });
       const mockWhere = jest.fn().mockReturnValue({ getOne: mockGetOne });
       const mockSetLock = jest.fn().mockReturnValue({ where: mockWhere });
       const mockSelectQb = { setLock: mockSetLock };
 
       // Mock the query builder chain for UPDATE
       const mockExecute = jest.fn().mockResolvedValue({});
-      const mockUpdateWhere = jest.fn().mockReturnValue({ execute: mockExecute });
+      const mockUpdateWhere = jest
+        .fn()
+        .mockReturnValue({ execute: mockExecute });
       const mockSet = jest.fn().mockReturnValue({ where: mockUpdateWhere });
       const mockUpdate = jest.fn().mockReturnValue({ set: mockSet });
       const mockUpdateQb = { update: mockUpdate };
 
-      mockManager.createQueryBuilder = jest.fn()
+      mockManager.createQueryBuilder = jest
+        .fn()
         .mockImplementation((...args: unknown[]) => {
           if (args.length > 0) {
             // SELECT ... FOR UPDATE (with entity class and alias)
@@ -146,7 +157,10 @@ describe('MessagesService', () => {
     });
 
     it('throws SERVICE_UNAVAILABLE if broker publish fails', async () => {
-      mockMembershipRepo.findOne.mockResolvedValue({ roomId: validInput.roomId, userId: senderId });
+      mockMembershipRepo.findOne.mockResolvedValue({
+        roomId: validInput.roomId,
+        userId: senderId,
+      });
 
       const savedMessage = {
         id: '33333333-3333-3333-3333-333333333333',
@@ -157,18 +171,23 @@ describe('MessagesService', () => {
         createdAt: new Date('2024-01-01T00:00:00.000Z'),
       };
 
-      const mockGetOne = jest.fn().mockResolvedValue({ roomId: validInput.roomId, seq: '0' });
+      const mockGetOne = jest
+        .fn()
+        .mockResolvedValue({ roomId: validInput.roomId, seq: '0' });
       const mockWhere = jest.fn().mockReturnValue({ getOne: mockGetOne });
       const mockSetLock = jest.fn().mockReturnValue({ where: mockWhere });
       const mockSelectQb = { setLock: mockSetLock };
 
       const mockExecute = jest.fn().mockResolvedValue({});
-      const mockUpdateWhere = jest.fn().mockReturnValue({ execute: mockExecute });
+      const mockUpdateWhere = jest
+        .fn()
+        .mockReturnValue({ execute: mockExecute });
       const mockSet = jest.fn().mockReturnValue({ where: mockUpdateWhere });
       const mockUpdate = jest.fn().mockReturnValue({ set: mockSet });
       const mockUpdateQb = { update: mockUpdate };
 
-      mockManager.createQueryBuilder = jest.fn()
+      mockManager.createQueryBuilder = jest
+        .fn()
         .mockImplementation((...args: unknown[]) => {
           if (args.length > 0) return mockSelectQb;
           return mockUpdateQb;
@@ -185,9 +204,12 @@ describe('MessagesService', () => {
 
       // BrokerService throws SERVICE_UNAVAILABLE
       mockBrokerService.publishMessage.mockRejectedValue(
-        new GraphQLError('Message persisted but real-time delivery unavailable', {
-          extensions: { code: 'SERVICE_UNAVAILABLE' },
-        }),
+        new GraphQLError(
+          'Message persisted but real-time delivery unavailable',
+          {
+            extensions: { code: 'SERVICE_UNAVAILABLE' },
+          },
+        ),
       );
 
       await expect(service.sendMessage(senderId, validInput)).rejects.toThrow(
@@ -197,12 +219,17 @@ describe('MessagesService', () => {
       try {
         await service.sendMessage(senderId, validInput);
       } catch (error) {
-        expect((error as GraphQLError).extensions?.['code']).toBe('SERVICE_UNAVAILABLE');
+        expect((error as GraphQLError).extensions?.['code']).toBe(
+          'SERVICE_UNAVAILABLE',
+        );
       }
     });
 
     it('throws NOT_FOUND if room_sequences row does not exist', async () => {
-      mockMembershipRepo.findOne.mockResolvedValue({ roomId: validInput.roomId, userId: senderId });
+      mockMembershipRepo.findOne.mockResolvedValue({
+        roomId: validInput.roomId,
+        userId: senderId,
+      });
 
       const mockGetOne = jest.fn().mockResolvedValue(null);
       const mockWhere = jest.fn().mockReturnValue({ getOne: mockGetOne });
@@ -238,7 +265,9 @@ describe('MessagesService', () => {
       ).rejects.toThrow(GraphQLError);
 
       try {
-        await service.getMessageHistory(senderId, { roomId: validInput.roomId });
+        await service.getMessageHistory(senderId, {
+          roomId: validInput.roomId,
+        });
       } catch (error) {
         expect(error).toBeInstanceOf(GraphQLError);
         expect((error as GraphQLError).extensions?.['code']).toBe('FORBIDDEN');
@@ -252,12 +281,28 @@ describe('MessagesService', () => {
       });
 
       const mockEntities = [
-        { id: 'msg-1', roomId: validInput.roomId, senderId, text: 'Hello', sequenceNumber: '1', createdAt: new Date('2024-01-01T00:00:00Z') },
-        { id: 'msg-2', roomId: validInput.roomId, senderId, text: 'World', sequenceNumber: '2', createdAt: new Date('2024-01-01T00:01:00Z') },
+        {
+          id: 'msg-1',
+          roomId: validInput.roomId,
+          senderId,
+          text: 'Hello',
+          sequenceNumber: '1',
+          createdAt: new Date('2024-01-01T00:00:00Z'),
+        },
+        {
+          id: 'msg-2',
+          roomId: validInput.roomId,
+          senderId,
+          text: 'World',
+          sequenceNumber: '2',
+          createdAt: new Date('2024-01-01T00:01:00Z'),
+        },
       ];
 
       const mockGetMany = jest.fn().mockResolvedValue(mockEntities);
-      const mockTake = jest.fn().mockReturnValue({ andWhere: jest.fn(), getMany: mockGetMany });
+      const mockTake = jest
+        .fn()
+        .mockReturnValue({ andWhere: jest.fn(), getMany: mockGetMany });
       const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
       const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
 
@@ -265,7 +310,9 @@ describe('MessagesService', () => {
         where: mockWhere,
       });
 
-      const result = await service.getMessageHistory(senderId, { roomId: validInput.roomId });
+      const result = await service.getMessageHistory(senderId, {
+        roomId: validInput.roomId,
+      });
 
       expect(result).toHaveLength(2);
       expect(result[0].sequenceNumber).toBe(1);
@@ -283,11 +330,20 @@ describe('MessagesService', () => {
       });
 
       const mockEntities = [
-        { id: 'msg-1', roomId: validInput.roomId, senderId, text: 'Hello', sequenceNumber: '1', createdAt: new Date('2024-01-01T00:00:00Z') },
+        {
+          id: 'msg-1',
+          roomId: validInput.roomId,
+          senderId,
+          text: 'Hello',
+          sequenceNumber: '1',
+          createdAt: new Date('2024-01-01T00:00:00Z'),
+        },
       ];
 
       const mockGetMany = jest.fn().mockResolvedValue(mockEntities);
-      const mockTake = jest.fn().mockReturnValue({ andWhere: jest.fn(), getMany: mockGetMany });
+      const mockTake = jest
+        .fn()
+        .mockReturnValue({ andWhere: jest.fn(), getMany: mockGetMany });
       const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
       const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
 
@@ -311,12 +367,21 @@ describe('MessagesService', () => {
       });
 
       const mockEntities = [
-        { id: 'msg-1', roomId: validInput.roomId, senderId, text: 'Hello', sequenceNumber: '1', createdAt: new Date('2024-01-01T00:00:00Z') },
+        {
+          id: 'msg-1',
+          roomId: validInput.roomId,
+          senderId,
+          text: 'Hello',
+          sequenceNumber: '1',
+          createdAt: new Date('2024-01-01T00:00:00Z'),
+        },
       ];
 
       const mockGetMany = jest.fn().mockResolvedValue(mockEntities);
       const mockAndWhere = jest.fn().mockReturnValue({ getMany: mockGetMany });
-      const mockTake = jest.fn().mockReturnValue({ andWhere: mockAndWhere, getMany: mockGetMany });
+      const mockTake = jest
+        .fn()
+        .mockReturnValue({ andWhere: mockAndWhere, getMany: mockGetMany });
       const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
       const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
 
@@ -337,7 +402,6 @@ describe('MessagesService', () => {
     });
   });
 });
-
 
 // Feature: real-time-chat, Property 1: Message Sequence Number Uniqueness and Monotonicity
 // Validates: Requirements 5.5, 8.2, 11.1
@@ -383,7 +447,10 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
       providers: [
         MessagesService,
         { provide: DataSource, useValue: mockDataSource },
-        { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
+        {
+          provide: getRepositoryToken(MessageEntity),
+          useValue: mockMessageRepo,
+        },
         { provide: BrokerService, useValue: mockBrokerService },
       ],
     }).compile();
@@ -406,7 +473,10 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
       let currentSeq = initialSeq;
 
       // All senders are members of the room
-      mockMembershipRepo.findOne.mockResolvedValue({ roomId, userId: senderId });
+      mockMembershipRepo.findOne.mockResolvedValue({
+        roomId,
+        userId: senderId,
+      });
 
       // Broker publish succeeds for all messages
       mockBrokerService.publishMessage.mockResolvedValue(undefined);
@@ -420,31 +490,46 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
           const newSeq = seqAtRead + 1;
           currentSeq = newSeq;
 
-          const mockGetOne = jest.fn().mockResolvedValue({ roomId, seq: String(seqAtRead) });
+          const mockGetOne = jest
+            .fn()
+            .mockResolvedValue({ roomId, seq: String(seqAtRead) });
           const mockWhere = jest.fn().mockReturnValue({ getOne: mockGetOne });
           const mockSetLock = jest.fn().mockReturnValue({ where: mockWhere });
 
           const mockExecute = jest.fn().mockResolvedValue({});
-          const mockUpdateWhere = jest.fn().mockReturnValue({ execute: mockExecute });
+          const mockUpdateWhere = jest
+            .fn()
+            .mockReturnValue({ execute: mockExecute });
           const mockSet = jest.fn().mockReturnValue({ where: mockUpdateWhere });
           const mockUpdate = jest.fn().mockReturnValue({ set: mockSet });
 
           const manager = {
-            createQueryBuilder: jest.fn().mockImplementation((...args: unknown[]) => {
-              if (args.length > 0) {
-                return { setLock: mockSetLock };
-              }
-              return { update: mockUpdate };
-            }),
-            create: jest.fn().mockImplementation((_Entity: unknown, data: Record<string, unknown>) => ({
-              id: `msg-${newSeq}`,
-              roomId,
-              senderId,
-              text: data['text'],
-              sequenceNumber: String(newSeq),
-              createdAt: new Date(),
-            })),
-            save: jest.fn().mockImplementation(async (_Entity: unknown, entity: Record<string, unknown>) => entity),
+            createQueryBuilder: jest
+              .fn()
+              .mockImplementation((...args: unknown[]) => {
+                if (args.length > 0) {
+                  return { setLock: mockSetLock };
+                }
+                return { update: mockUpdate };
+              }),
+            create: jest
+              .fn()
+              .mockImplementation(
+                (_Entity: unknown, data: Record<string, unknown>) => ({
+                  id: `msg-${newSeq}`,
+                  roomId,
+                  senderId,
+                  text: data['text'],
+                  sequenceNumber: String(newSeq),
+                  createdAt: new Date(),
+                }),
+              ),
+            save: jest
+              .fn()
+              .mockImplementation(
+                async (_Entity: unknown, entity: Record<string, unknown>) =>
+                  entity,
+              ),
           };
 
           return cb(manager);
@@ -485,9 +570,17 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
     { numRuns: 100 },
   )(
     'N sends from different senders on the same room still produce strictly ascending sequence numbers',
-    async (n: number, roomId: string, senderIds: string[], initialSeq: number) => {
+    async (
+      n: number,
+      roomId: string,
+      senderIds: string[],
+      initialSeq: number,
+    ) => {
       // Ensure we have at least N senders (pad with last sender if needed)
-      const senders = Array.from({ length: n }, (_, i) => senderIds[i % senderIds.length]);
+      const senders = Array.from(
+        { length: n },
+        (_, i) => senderIds[i % senderIds.length],
+      );
 
       let currentSeq = initialSeq;
 
@@ -504,31 +597,46 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
           const newSeq = seqAtRead + 1;
           currentSeq = newSeq;
 
-          const mockGetOne = jest.fn().mockResolvedValue({ roomId, seq: String(seqAtRead) });
+          const mockGetOne = jest
+            .fn()
+            .mockResolvedValue({ roomId, seq: String(seqAtRead) });
           const mockWhere = jest.fn().mockReturnValue({ getOne: mockGetOne });
           const mockSetLock = jest.fn().mockReturnValue({ where: mockWhere });
 
           const mockExecute = jest.fn().mockResolvedValue({});
-          const mockUpdateWhere = jest.fn().mockReturnValue({ execute: mockExecute });
+          const mockUpdateWhere = jest
+            .fn()
+            .mockReturnValue({ execute: mockExecute });
           const mockSet = jest.fn().mockReturnValue({ where: mockUpdateWhere });
           const mockUpdate = jest.fn().mockReturnValue({ set: mockSet });
 
           const manager = {
-            createQueryBuilder: jest.fn().mockImplementation((...args: unknown[]) => {
-              if (args.length > 0) {
-                return { setLock: mockSetLock };
-              }
-              return { update: mockUpdate };
-            }),
-            create: jest.fn().mockImplementation((_Entity: unknown, data: Record<string, unknown>) => ({
-              id: `msg-${newSeq}`,
-              roomId,
-              senderId: data['senderId'] ?? senders[0],
-              text: data['text'],
-              sequenceNumber: String(newSeq),
-              createdAt: new Date(),
-            })),
-            save: jest.fn().mockImplementation(async (_Entity: unknown, entity: Record<string, unknown>) => entity),
+            createQueryBuilder: jest
+              .fn()
+              .mockImplementation((...args: unknown[]) => {
+                if (args.length > 0) {
+                  return { setLock: mockSetLock };
+                }
+                return { update: mockUpdate };
+              }),
+            create: jest
+              .fn()
+              .mockImplementation(
+                (_Entity: unknown, data: Record<string, unknown>) => ({
+                  id: `msg-${newSeq}`,
+                  roomId,
+                  senderId: data['senderId'] ?? senders[0],
+                  text: data['text'],
+                  sequenceNumber: String(newSeq),
+                  createdAt: new Date(),
+                }),
+              ),
+            save: jest
+              .fn()
+              .mockImplementation(
+                async (_Entity: unknown, entity: Record<string, unknown>) =>
+                  entity,
+              ),
           };
 
           return cb(manager);
@@ -537,7 +645,10 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
 
       // Execute N sends from different senders
       const sendPromises = senders.map((sender, i) =>
-        service.sendMessage(sender, { roomId, text: `Message from sender ${i}` }),
+        service.sendMessage(sender, {
+          roomId,
+          text: `Message from sender ${i}`,
+        }),
       );
 
       const results = await Promise.all(sendPromises);
@@ -554,7 +665,6 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
     },
   );
 });
-
 
 // Feature: real-time-chat, Property 5: Invalid Message Text Rejection
 // Validates: Requirements 5.4
@@ -616,7 +726,10 @@ describe('Property 5: Invalid Message Text Rejection', () => {
 
   fcIt.prop(
     [
-      fc.string({ minLength: MAX_MESSAGE_LENGTH + 1, maxLength: MAX_MESSAGE_LENGTH + 500 }),
+      fc.string({
+        minLength: MAX_MESSAGE_LENGTH + 1,
+        maxLength: MAX_MESSAGE_LENGTH + 500,
+      }),
     ],
     { numRuns: 100 },
   )(
@@ -658,7 +771,10 @@ describe('Property 5: Invalid Message Text Rejection', () => {
         providers: [
           MessagesService,
           { provide: DataSource, useValue: mockDataSource },
-          { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
+          {
+            provide: getRepositoryToken(MessageEntity),
+            useValue: mockMessageRepo,
+          },
           { provide: BrokerService, useValue: mockBrokerSvc },
         ],
       }).compile();
@@ -679,11 +795,14 @@ describe('Property 5: Invalid Message Text Rejection', () => {
       [
         fc.oneof(
           fc.constant(''),
-          fc.stringOf(
-            fc.constantFrom(' ', '\t', '\n', '\r', '\f', '\v'),
-            { minLength: 1, maxLength: 100 },
-          ),
-          fc.string({ minLength: MAX_MESSAGE_LENGTH + 1, maxLength: MAX_MESSAGE_LENGTH + 200 }),
+          fc.stringOf(fc.constantFrom(' ', '\t', '\n', '\r', '\f', '\v'), {
+            minLength: 1,
+            maxLength: 100,
+          }),
+          fc.string({
+            minLength: MAX_MESSAGE_LENGTH + 1,
+            maxLength: MAX_MESSAGE_LENGTH + 200,
+          }),
         ),
       ],
       { numRuns: 100 },
@@ -791,7 +910,6 @@ describe('MessageHistoryArgs validation', () => {
   });
 });
 
-
 // Feature: real-time-chat, Property 3: Message History Ordering and Limit
 // Validates: Requirements 7.1, 7.2
 
@@ -830,7 +948,10 @@ describe('Property 3: Message History Ordering and Limit', () => {
       providers: [
         MessagesService,
         { provide: DataSource, useValue: mockDataSource },
-        { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
+        {
+          provide: getRepositoryToken(MessageEntity),
+          useValue: mockMessageRepo,
+        },
         { provide: BrokerService, useValue: mockBrokerSvc },
       ],
     }).compile();
@@ -851,23 +972,21 @@ describe('Property 3: Message History Ordering and Limit', () => {
         maxLength: maxMessages,
       })
       .map((seqNumbers) =>
-        seqNumbers.sort((a, b) => a - b).map((seq, idx) => ({
-          id: `msg-${idx}`,
-          roomId: '11111111-1111-1111-1111-111111111111',
-          senderId: '22222222-2222-2222-2222-222222222222',
-          text: `Message ${seq}`,
-          sequenceNumber: String(seq),
-          createdAt: new Date('2024-01-01T00:00:00Z'),
-        })),
+        seqNumbers
+          .sort((a, b) => a - b)
+          .map((seq, idx) => ({
+            id: `msg-${idx}`,
+            roomId: '11111111-1111-1111-1111-111111111111',
+            senderId: '22222222-2222-2222-2222-222222222222',
+            text: `Message ${seq}`,
+            sequenceNumber: String(seq),
+            createdAt: new Date('2024-01-01T00:00:00Z'),
+          })),
       );
 
-  fcIt.prop(
-    [
-      messageEntitiesArb(150),
-      fc.integer({ min: 1, max: 100 }),
-    ],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([messageEntitiesArb(150), fc.integer({ min: 1, max: 100 })], {
+    numRuns: 100,
+  })(
     'returned messages are in strictly ascending sequence order and count is at most limit',
     async (allMessages, limit) => {
       const roomId = '11111111-1111-1111-1111-111111111111';
@@ -882,7 +1001,12 @@ describe('Property 3: Message History Ordering and Limit', () => {
       const expectedEntities = allMessages.slice(0, limit);
 
       const mockGetMany = jest.fn().mockResolvedValue(expectedEntities);
-      const mockTake = jest.fn().mockReturnValue({ andWhere: jest.fn().mockReturnThis(), getMany: mockGetMany });
+      const mockTake = jest
+        .fn()
+        .mockReturnValue({
+          andWhere: jest.fn().mockReturnThis(),
+          getMany: mockGetMany,
+        });
       const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
       const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
 
@@ -897,7 +1021,9 @@ describe('Property 3: Message History Ordering and Limit', () => {
 
       // Property assertion 2: strictly ascending sequence order
       for (let i = 1; i < result.length; i++) {
-        expect(result[i].sequenceNumber).toBeGreaterThan(result[i - 1].sequenceNumber);
+        expect(result[i].sequenceNumber).toBeGreaterThan(
+          result[i - 1].sequenceNumber,
+        );
       }
 
       // Property assertion 3: the take call was made with the correct limit
@@ -905,12 +1031,7 @@ describe('Property 3: Message History Ordering and Limit', () => {
     },
   );
 
-  fcIt.prop(
-    [
-      messageEntitiesArb(200),
-    ],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([messageEntitiesArb(200)], { numRuns: 100 })(
     'with default limit (100), returned messages are in strictly ascending order and count is at most 100',
     async (allMessages) => {
       const roomId = '11111111-1111-1111-1111-111111111111';
@@ -922,7 +1043,12 @@ describe('Property 3: Message History Ordering and Limit', () => {
       const expectedEntities = allMessages.slice(0, defaultLimit);
 
       const mockGetMany = jest.fn().mockResolvedValue(expectedEntities);
-      const mockTake = jest.fn().mockReturnValue({ andWhere: jest.fn().mockReturnThis(), getMany: mockGetMany });
+      const mockTake = jest
+        .fn()
+        .mockReturnValue({
+          andWhere: jest.fn().mockReturnThis(),
+          getMany: mockGetMany,
+        });
       const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
       const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
 
@@ -938,7 +1064,9 @@ describe('Property 3: Message History Ordering and Limit', () => {
 
       // Property assertion 2: strictly ascending sequence order
       for (let i = 1; i < result.length; i++) {
-        expect(result[i].sequenceNumber).toBeGreaterThan(result[i - 1].sequenceNumber);
+        expect(result[i].sequenceNumber).toBeGreaterThan(
+          result[i - 1].sequenceNumber,
+        );
       }
 
       // Property assertion 3: default limit used
@@ -950,7 +1078,6 @@ describe('Property 3: Message History Ordering and Limit', () => {
     fc.configureGlobal({});
   });
 });
-
 
 // Feature: real-time-chat, Property 4: Message History Cursor Filtering
 // Validates: Requirements 7.4
@@ -995,7 +1122,10 @@ describe('Property 4: Message History Cursor Filtering', () => {
       providers: [
         MessagesService,
         { provide: DataSource, useValue: mockDataSource },
-        { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
+        {
+          provide: getRepositoryToken(MessageEntity),
+          useValue: mockMessageRepo,
+        },
         { provide: BrokerService, useValue: mockBrokerSvc },
       ],
     }).compile();
@@ -1016,14 +1146,16 @@ describe('Property 4: Message History Cursor Filtering', () => {
         maxLength: maxMessages,
       })
       .map((seqNumbers) =>
-        seqNumbers.sort((a, b) => a - b).map((seq, idx) => ({
-          id: `msg-${idx}`,
-          roomId: '11111111-1111-1111-1111-111111111111',
-          senderId: '22222222-2222-2222-2222-222222222222',
-          text: `Message ${seq}`,
-          sequenceNumber: String(seq),
-          createdAt: new Date('2024-01-01T00:00:00Z'),
-        })),
+        seqNumbers
+          .sort((a, b) => a - b)
+          .map((seq, idx) => ({
+            id: `msg-${idx}`,
+            roomId: '11111111-1111-1111-1111-111111111111',
+            senderId: '22222222-2222-2222-2222-222222222222',
+            text: `Message ${seq}`,
+            sequenceNumber: String(seq),
+            createdAt: new Date('2024-01-01T00:00:00Z'),
+          })),
       );
 
   fcIt.prop(
@@ -1060,7 +1192,11 @@ describe('Property 4: Message History Cursor Filtering', () => {
         where: mockWhere,
       });
 
-      const result = await service.getMessageHistory(userId, { roomId, limit, before });
+      const result = await service.getMessageHistory(userId, {
+        roomId,
+        limit,
+        before,
+      });
 
       // Property assertion: every returned message has sequence_number < before
       for (const message of result) {
@@ -1069,7 +1205,9 @@ describe('Property 4: Message History Cursor Filtering', () => {
 
       // Additional assertion: results are still in ascending order
       for (let i = 1; i < result.length; i++) {
-        expect(result[i].sequenceNumber).toBeGreaterThan(result[i - 1].sequenceNumber);
+        expect(result[i].sequenceNumber).toBeGreaterThan(
+          result[i - 1].sequenceNumber,
+        );
       }
 
       // Additional assertion: count ≤ limit
@@ -1083,13 +1221,9 @@ describe('Property 4: Message History Cursor Filtering', () => {
     },
   );
 
-  fcIt.prop(
-    [
-      messageEntitiesArb(100),
-      fc.integer({ min: 1, max: 10001 }),
-    ],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([messageEntitiesArb(100), fc.integer({ min: 1, max: 10001 })], {
+    numRuns: 100,
+  })(
     'with default limit and a before cursor, every returned message satisfies the cursor constraint',
     async (allMessages, before) => {
       const roomId = '11111111-1111-1111-1111-111111111111';
@@ -1117,7 +1251,10 @@ describe('Property 4: Message History Cursor Filtering', () => {
         where: mockWhere,
       });
 
-      const result = await service.getMessageHistory(userId, { roomId, before });
+      const result = await service.getMessageHistory(userId, {
+        roomId,
+        before,
+      });
 
       // Property assertion: every returned message has sequence_number < before
       for (const message of result) {
@@ -1126,7 +1263,9 @@ describe('Property 4: Message History Cursor Filtering', () => {
 
       // Additional assertion: results are in ascending order
       for (let i = 1; i < result.length; i++) {
-        expect(result[i].sequenceNumber).toBeGreaterThan(result[i - 1].sequenceNumber);
+        expect(result[i].sequenceNumber).toBeGreaterThan(
+          result[i - 1].sequenceNumber,
+        );
       }
 
       // Additional assertion: count ≤ defaultLimit
@@ -1137,19 +1276,16 @@ describe('Property 4: Message History Cursor Filtering', () => {
     },
   );
 
-  fcIt.prop(
-    [
-      messageEntitiesArb(50),
-    ],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([messageEntitiesArb(50)], { numRuns: 100 })(
     'when before cursor is less than or equal to the minimum sequence number, no messages are returned',
     async (allMessages) => {
       const roomId = '11111111-1111-1111-1111-111111111111';
       const userId = '22222222-2222-2222-2222-222222222222';
 
       // Use a cursor <= the smallest sequence number in the set
-      const minSeq = Math.min(...allMessages.map((m) => parseInt(m.sequenceNumber, 10)));
+      const minSeq = Math.min(
+        ...allMessages.map((m) => parseInt(m.sequenceNumber, 10)),
+      );
       const before = minSeq; // cursor equals min, so no message should pass the < filter
 
       // User is a member
@@ -1171,7 +1307,10 @@ describe('Property 4: Message History Cursor Filtering', () => {
         where: mockWhere,
       });
 
-      const result = await service.getMessageHistory(userId, { roomId, before });
+      const result = await service.getMessageHistory(userId, {
+        roomId,
+        before,
+      });
 
       // Property assertion: no messages returned
       expect(result).toHaveLength(0);

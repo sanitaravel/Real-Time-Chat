@@ -25,8 +25,10 @@ import * as Joi from 'joi';
           'postgresql://postgres:postgres@localhost:5432/chat_service',
         ),
         JWT_SECRET: Joi.string().min(1).required().messages({
-          'string.empty': 'JWT_SECRET must not be empty — service cannot start without a signing secret.',
-          'any.required': 'JWT_SECRET is required — service cannot start without a signing secret.',
+          'string.empty':
+            'JWT_SECRET must not be empty — service cannot start without a signing secret.',
+          'any.required':
+            'JWT_SECRET is required — service cannot start without a signing secret.',
         }),
         REDIS_URL: Joi.string().default('redis://localhost:6379'),
       }),

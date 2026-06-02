@@ -2,13 +2,19 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { REDIS_USER_MEMBERSHIPS_CHANNEL_PREFIX, TOMBSTONE_SENTINEL_UUID } from '@real-time-chat/shared';
+import {
+  REDIS_USER_MEMBERSHIPS_CHANNEL_PREFIX,
+  TOMBSTONE_SENTINEL_UUID,
+} from '@real-time-chat/shared';
 import { GraphQLError } from 'graphql';
 import Redis from 'ioredis';
 import { DataSource } from 'typeorm';
 
 import { REDIS_CLIENT } from '../auth/redis.provider';
-import { BROKER_MEMBER_REMOVED, BrokerMemberRemovedPayload } from '../broker/broker.events';
+import {
+  BROKER_MEMBER_REMOVED,
+  BrokerMemberRemovedPayload,
+} from '../broker/broker.events';
 import { FileService } from '../file/file.service';
 import { MessageEntity } from '../messages/entities/message.entity';
 import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
@@ -23,8 +29,10 @@ import { TransferOwnershipInput } from './dto/transfer-ownership.input';
 import { UpdateRoomInput } from './dto/update-room.input';
 import { ChatRoomEntity } from './entities/chat-room.entity';
 import { InvitationEntity } from './entities/invitation.entity';
-import { RoomMembershipEntity, RoomRole } from './entities/room-membership.entity';
-
+import {
+  RoomMembershipEntity,
+  RoomRole,
+} from './entities/room-membership.entity';
 
 /**
  * RoomsService handles business logic for chat room management.
@@ -172,7 +180,10 @@ export class RoomsService {
 
     // Step 5: Publish membership change event so active subscriptions pick up the new room (Req 4.6)
     const channel = `${REDIS_USER_MEMBERSHIPS_CHANNEL_PREFIX}:${inviteeId}`;
-    await this.redisClient.publish(channel, JSON.stringify({ roomId, inviteeId }));
+    await this.redisClient.publish(
+      channel,
+      JSON.stringify({ roomId, inviteeId }),
+    );
 
     return invitation;
   }
@@ -315,9 +326,12 @@ export class RoomsService {
 
     // Step 3: Target must not be the Owner (Req 15.5)
     if (targetMembership.role === RoomRole.OWNER) {
-      throw new GraphQLError('The room owner cannot be assigned the Admin role', {
-        extensions: { code: 'BAD_USER_INPUT' },
-      });
+      throw new GraphQLError(
+        'The room owner cannot be assigned the Admin role',
+        {
+          extensions: { code: 'BAD_USER_INPUT' },
+        },
+      );
     }
 
     // Step 4: Target must not already be an Admin (Req 15.4)
@@ -364,9 +378,12 @@ export class RoomsService {
     });
 
     if (callerMembership?.role !== RoomRole.OWNER) {
-      throw new GraphQLError('Only the room owner can revoke admin privileges', {
-        extensions: { code: 'FORBIDDEN' },
-      });
+      throw new GraphQLError(
+        'Only the room owner can revoke admin privileges',
+        {
+          extensions: { code: 'FORBIDDEN' },
+        },
+      );
     }
 
     // Step 2: Find target's membership (Req 15.10)
@@ -577,7 +594,10 @@ export class RoomsService {
         .createQueryBuilder()
         .update(RoomMembershipEntity)
         .set({ role: RoomRole.MEMBER })
-        .where('room_id = :roomId AND user_id = :callerId', { roomId, callerId })
+        .where('room_id = :roomId AND user_id = :callerId', {
+          roomId,
+          callerId,
+        })
         .execute();
 
       // Set target's role to 'owner' (design: step 3)
@@ -585,7 +605,10 @@ export class RoomsService {
         .createQueryBuilder()
         .update(RoomMembershipEntity)
         .set({ role: RoomRole.OWNER })
-        .where('room_id = :roomId AND user_id = :targetId', { roomId, targetId })
+        .where('room_id = :roomId AND user_id = :targetId', {
+          roomId,
+          targetId,
+        })
         .execute();
 
       // Update chat_rooms.owner_id to target's user ID (design: step 4)

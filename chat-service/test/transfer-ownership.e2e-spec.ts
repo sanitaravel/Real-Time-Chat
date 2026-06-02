@@ -70,7 +70,6 @@ class TestJwtAuthGuard implements CanActivate {
   }
 }
 
-
 /**
  * Integration tests for the transferOwnership mutation.
  *
@@ -216,7 +215,11 @@ describe('transferOwnership integration (real PostgreSQL)', () => {
         {
           provide: FileService,
           useValue: {
-            storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+            storeAvatar: jest
+              .fn()
+              .mockResolvedValue(
+                'http://localhost:3000/uploads/avatars/test.jpg',
+              ),
           },
         },
       ],
@@ -435,9 +438,7 @@ describe('transferOwnership integration (real PostgreSQL)', () => {
       const successes = responses.filter(
         (body) => body && !body.errors && body.data?.transferOwnership,
       );
-      const failures = responses.filter(
-        (body) => body?.errors,
-      );
+      const failures = responses.filter((body) => body?.errors);
 
       // At most one transfer should succeed; others should fail with FORBIDDEN
       // (because after the first transfer completes, the caller is no longer owner)

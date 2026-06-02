@@ -108,7 +108,10 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
           }
           return { req };
         },
-        formatError: (error: { message: string; extensions?: Record<string, unknown> }) => ({
+        formatError: (error: {
+          message: string;
+          extensions?: Record<string, unknown>;
+        }) => ({
           message: error.message,
           extensions: {
             code: error.extensions?.['code'] ?? 'INTERNAL_SERVER_ERROR',
@@ -138,7 +141,9 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
               }
 
               // Check Redis denylist for deleted users
-              const isDenied = await denylistService.isUserDenylisted(payload.sub);
+              const isDenied = await denylistService.isUserDenylisted(
+                payload.sub,
+              );
               if (isDenied) {
                 return false;
               }

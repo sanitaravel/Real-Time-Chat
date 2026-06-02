@@ -9,8 +9,6 @@ import { UserModel } from './models/user.model';
 import { UsersResolver } from './users.resolver';
 import { UsersService } from './users.service';
 
-
-
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 /** Builds a minimal UserModel for use in mock returns. */
@@ -116,7 +114,9 @@ describe('UsersResolver', () => {
 
         let result: unknown;
         try {
-          result = await resolver.userById('00000000-0000-0000-0000-000000000000');
+          result = await resolver.userById(
+            '00000000-0000-0000-0000-000000000000',
+          );
         } catch {
           result = undefined;
         }

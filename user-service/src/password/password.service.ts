@@ -14,7 +14,6 @@ import { UserEntity } from '../users/entities/user.entity';
 
 import { ResetTokenEntity } from './entities/reset-token.entity';
 
-
 /** bcrypt cost factor for reset-token hashes — must be ≥ 12 per security guidelines. */
 const BCRYPT_ROUNDS = 12;
 
@@ -159,10 +158,9 @@ export class PasswordService {
         .createQueryBuilder()
         .update(ResetTokenEntity)
         .set({ used: true })
-        .where(
-          'user_id = :userId AND used = false AND expires_at > NOW()',
-          { userId: user.id },
-        )
+        .where('user_id = :userId AND used = false AND expires_at > NOW()', {
+          userId: user.id,
+        })
         .execute();
 
       // Step 4: Generate 32 cryptographically random bytes

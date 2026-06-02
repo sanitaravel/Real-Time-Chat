@@ -11,15 +11,15 @@
 
 ## Naming Conventions
 
-| Construct | Convention | Example |
-|---|---|---|
-| Classes, Interfaces, Enums | PascalCase | `UserService`, `ChatRoom` |
-| Variables, functions, methods | camelCase | `sendMessage`, `userId` |
-| Constants (module-level) | SCREAMING_SNAKE_CASE | `MAX_MESSAGE_LENGTH` |
-| Files | kebab-case | `messages.service.ts` |
-| GraphQL types | PascalCase | `type ChatRoom` |
-| Database columns | snake_case | `sequence_number`, `created_at` |
-| Environment variables | SCREAMING_SNAKE_CASE | `JWT_SECRET`, `DATABASE_URL` |
+| Construct                     | Convention           | Example                         |
+| ----------------------------- | -------------------- | ------------------------------- |
+| Classes, Interfaces, Enums    | PascalCase           | `UserService`, `ChatRoom`       |
+| Variables, functions, methods | camelCase            | `sendMessage`, `userId`         |
+| Constants (module-level)      | SCREAMING_SNAKE_CASE | `MAX_MESSAGE_LENGTH`            |
+| Files                         | kebab-case           | `messages.service.ts`           |
+| GraphQL types                 | PascalCase           | `type ChatRoom`                 |
+| Database columns              | snake_case           | `sequence_number`, `created_at` |
+| Environment variables         | SCREAMING_SNAKE_CASE | `JWT_SECRET`, `DATABASE_URL`    |
 
 ## TypeScript
 

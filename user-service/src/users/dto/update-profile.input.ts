@@ -10,8 +10,9 @@ import {
 } from 'class-validator';
 
 // graphql-upload v17 is pure ESM with no barrel export — import the scalar via subpath
- 
-const GraphQLUpload = require('graphql-upload/GraphQLUpload.mjs').default as import('graphql').GraphQLScalarType;
+
+const GraphQLUpload = require('graphql-upload/GraphQLUpload.mjs')
+  .default as import('graphql').GraphQLScalarType;
 import type { FileUpload } from '../../file/file-upload.interface';
 
 import {
@@ -75,7 +76,10 @@ export class UpdateProfileInput {
   @IsOptional()
   @IsUrl(
     { require_protocol: true },
-    { message: 'avatarUrl must be an absolute URL with a protocol (e.g. https://)' },
+    {
+      message:
+        'avatarUrl must be an absolute URL with a protocol (e.g. https://)',
+    },
   )
   @MaxLength(2048, { message: 'avatarUrl must be at most 2048 characters' })
   avatarUrl?: string;

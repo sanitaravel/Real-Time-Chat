@@ -29,8 +29,6 @@ import { DeleteAccountResult } from './models/delete-account-result.model';
 import { UserModel } from './models/user.model';
 import { RoomOwnershipService } from './room-ownership.service';
 
-
-
 /** bcrypt cost factor — must be ≥ 12 per security guidelines. */
 const BCRYPT_ROUNDS = 12;
 
@@ -208,9 +206,7 @@ export class UsersService {
 
     if (!user || !passwordMatches) {
       // Generic error — do NOT reveal which field is wrong (Req 2.2)
-      throw new UnauthorizedException(
-        'Invalid username or password.',
-      );
+      throw new UnauthorizedException('Invalid username or password.');
     }
 
     // Issue JWT
@@ -240,7 +236,10 @@ export class UsersService {
    *
    * Requirements: 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 3.16
    */
-  async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserModel> {
+  async updateProfile(
+    userId: string,
+    input: UpdateProfileInput,
+  ): Promise<UserModel> {
     const { bio, avatarUrl, avatarFile } = input;
 
     // Cross-field validation: at least one field must be provided
@@ -313,7 +312,10 @@ export class UsersService {
    *
    * Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.9, 18.1, 18.2, 18.4, 18.5
    */
-  async deleteAccount(userId: string, input: DeleteAccountInput): Promise<DeleteAccountResult> {
+  async deleteAccount(
+    userId: string,
+    input: DeleteAccountInput,
+  ): Promise<DeleteAccountResult> {
     // AI-generated: Step 1 — load the user; treat not-found as UNAUTHENTICATED (no existence leakage)
     const user = await this.userRepository.findOne({ where: { id: userId } });
     if (!user) {
@@ -324,7 +326,10 @@ export class UsersService {
     }
 
     // AI-generated: Step 2 — verify current password against stored bcrypt hash
-    const passwordMatches = await bcrypt.compare(input.password, user.passwordHash);
+    const passwordMatches = await bcrypt.compare(
+      input.password,
+      user.passwordHash,
+    );
     if (!passwordMatches) {
       // Req 14.2 — wrong password: return UNAUTHENTICATED without deleting anything
       throw new GraphQLError('Authentication failed.', {
@@ -335,7 +340,8 @@ export class UsersService {
     // AI-generated: Step 3 — check room ownership gating (Req 14.9, 18.1, 18.2, 18.4, 18.5)
     // Before any destructive operations, query Chat Service DB for rooms where user is owner
     // AND room has other members. If blocking rooms exist, return failure with room IDs.
-    const ownershipCheck = await this.roomOwnershipService.checkBlockingRooms(userId);
+    const ownershipCheck =
+      await this.roomOwnershipService.checkBlockingRooms(userId);
     if (ownershipCheck.blockedRoomIds.length > 0) {
       this.logger.warn(
         `Account deletion blocked for user ${userId}: owns rooms with other members: [${ownershipCheck.blockedRoomIds.join(', ')}]`,

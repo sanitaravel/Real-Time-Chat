@@ -18,7 +18,9 @@ import { UserEntity } from './users/entities/user.entity';
  */
 const AppDataSource = new DataSource({
   type: 'postgres',
-  url: process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@localhost:5432/user_service',
+  url:
+    process.env['DATABASE_URL'] ??
+    'postgresql://postgres:postgres@localhost:5432/user_service',
   entities: [UserEntity, ResetTokenEntity],
   migrations: [__dirname + '/migrations/*.ts'],
   // Never use synchronize in any environment — always use migrations.

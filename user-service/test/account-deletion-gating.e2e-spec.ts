@@ -64,7 +64,6 @@ class TestJwtAuthGuard implements CanActivate {
   }
 }
 
-
 /**
  * Integration tests for the deleteAccount mutation with ownership gating.
  *
@@ -237,7 +236,11 @@ describe('deleteAccount ownership gating integration (real PostgreSQL)', () => {
         {
           provide: FileService,
           useValue: {
-            storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+            storeAvatar: jest
+              .fn()
+              .mockResolvedValue(
+                'http://localhost:3000/uploads/avatars/test.jpg',
+              ),
           },
         },
         {
@@ -315,7 +318,10 @@ describe('deleteAccount ownership gating integration (real PostgreSQL)', () => {
   /**
    * Helper to create a chat room in the chat-service database owned by the given user.
    */
-  async function createChatRoom(ownerId: string, roomName: string): Promise<string> {
+  async function createChatRoom(
+    ownerId: string,
+    roomName: string,
+  ): Promise<string> {
     const result = await chatDataSource.query(
       `INSERT INTO chat_rooms (name, owner_id) VALUES ($1, $2) RETURNING id`,
       [roomName, ownerId],
@@ -347,10 +353,9 @@ describe('deleteAccount ownership gating integration (real PostgreSQL)', () => {
       [userId],
     );
     // Remove rooms owned by this user
-    await chatDataSource.query(
-      `DELETE FROM chat_rooms WHERE owner_id = $1`,
-      [userId],
-    );
+    await chatDataSource.query(`DELETE FROM chat_rooms WHERE owner_id = $1`, [
+      userId,
+    ]);
   }
 
   describe('Deletion blocked when owning rooms with other members (Req 18.1, 18.2, 18.3)', () => {
@@ -369,7 +374,11 @@ describe('deleteAccount ownership gating integration (real PostgreSQL)', () => {
 
       roomId2 = await createChatRoom(userId, 'Room with members 2');
       await addMembership(roomId2, userId, 'owner');
-      await addMembership(roomId2, '88888888-8888-4888-a888-888888888888', 'member');
+      await addMembership(
+        roomId2,
+        '88888888-8888-4888-a888-888888888888',
+        'member',
+      );
     });
 
     afterEach(async () => {
@@ -380,7 +389,9 @@ describe('deleteAccount ownership gating integration (real PostgreSQL)', () => {
     it('returns success: false with blocking room IDs when user owns rooms with other members', async () => {
       const token = generateToken(userId, 'blocked_user');
 
-      const response = await deleteAccountRequest(token, TEST_PASSWORD).expect(200);
+      const response = await deleteAccountRequest(token, TEST_PASSWORD).expect(
+        200,
+      );
 
       expect(response.body.errors).toBeUndefined();
       const result = response.body.data.deleteAccount;
@@ -432,13 +443,18 @@ describe('deleteAccount ownership gating integration (real PostgreSQL)', () => {
     afterEach(async () => {
       // Cleanup in case the test fails and the user is not deleted
       await cleanupChatData(userId);
-      await appDataSource.getRepository(UserEntity).delete({ id: userId }).catch(() => {});
+      await appDataSource
+        .getRepository(UserEntity)
+        .delete({ id: userId })
+        .catch(() => {});
     });
 
     it('deletes the user account when they only own rooms where they are the sole member', async () => {
       const token = generateToken(userId, 'empty_room_user');
 
-      const response = await deleteAccountRequest(token, TEST_PASSWORD).expect(200);
+      const response = await deleteAccountRequest(token, TEST_PASSWORD).expect(
+        200,
+      );
 
       expect(response.body.errors).toBeUndefined();
       const result = response.body.data.deleteAccount;
@@ -462,13 +478,18 @@ describe('deleteAccount ownership gating integration (real PostgreSQL)', () => {
     });
 
     afterEach(async () => {
-      await appDataSource.getRepository(UserEntity).delete({ id: userId }).catch(() => {});
+      await appDataSource
+        .getRepository(UserEntity)
+        .delete({ id: userId })
+        .catch(() => {});
     });
 
     it('deletes the user account when they own no rooms', async () => {
       const token = generateToken(userId, 'no_rooms_user');
 
-      const response = await deleteAccountRequest(token, TEST_PASSWORD).expect(200);
+      const response = await deleteAccountRequest(token, TEST_PASSWORD).expect(
+        200,
+      );
 
       expect(response.body.errors).toBeUndefined();
       const result = response.body.data.deleteAccount;
@@ -485,13 +506,18 @@ describe('deleteAccount ownership gating integration (real PostgreSQL)', () => {
     it('proceeds with deletion for a user who is only a member (not owner) of rooms', async () => {
       // User is a member of a room but NOT the owner
       const actualOwnerId = '77777777-7777-4777-a777-777777777777';
-      const roomId = await createChatRoom(actualOwnerId, 'Room user is member of');
+      const roomId = await createChatRoom(
+        actualOwnerId,
+        'Room user is member of',
+      );
       await addMembership(roomId, actualOwnerId, 'owner');
       await addMembership(roomId, userId, 'member');
 
       const token = generateToken(userId, 'no_rooms_user');
 
-      const response = await deleteAccountRequest(token, TEST_PASSWORD).expect(200);
+      const response = await deleteAccountRequest(token, TEST_PASSWORD).expect(
+        200,
+      );
 
       expect(response.body.errors).toBeUndefined();
       const result = response.body.data.deleteAccount;
@@ -505,8 +531,13 @@ describe('deleteAccount ownership gating integration (real PostgreSQL)', () => {
       expect(user).toBeNull();
 
       // Cleanup the room created for this test
-      await chatDataSource.query(`DELETE FROM room_memberships WHERE room_id = $1`, [roomId]);
-      await chatDataSource.query(`DELETE FROM chat_rooms WHERE id = $1`, [roomId]);
+      await chatDataSource.query(
+        `DELETE FROM room_memberships WHERE room_id = $1`,
+        [roomId],
+      );
+      await chatDataSource.query(`DELETE FROM chat_rooms WHERE id = $1`, [
+        roomId,
+      ]);
     });
   });
 });

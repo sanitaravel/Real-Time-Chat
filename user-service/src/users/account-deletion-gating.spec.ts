@@ -107,7 +107,9 @@ describe('Property 16: Account Deletion Ownership Gating', () => {
     };
 
     mockFileService = {
-      storeAvatar: jest.fn().mockResolvedValue('https://example.com/avatar.png'),
+      storeAvatar: jest
+        .fn()
+        .mockResolvedValue('https://example.com/avatar.png'),
     };
 
     mockRedis = {
@@ -134,261 +136,226 @@ describe('Property 16: Account Deletion Ownership Gating', () => {
 
   // ── Scenario 1: User owns rooms with other members → blocked ────────────
 
-  it(
-    'PROPERTY: for any user owning rooms with other members, deleteAccount is blocked and returns exact blocking room IDs (Req 18.1, 18.2, 18.3)',
-    async () => {
-      await fc.assert(
-        fc.asyncProperty(
-          fc.uuid(),
-          fc.uniqueArray(fc.uuid(), { minLength: 1, maxLength: 10 }),
-          async (userId: string, blockingRoomIds: string[]) => {
-            // Arrange: user exists with correct password
-            const user = makeUser({ id: userId });
-            mockRepo.findOne.mockResolvedValue(user);
+  it('PROPERTY: for any user owning rooms with other members, deleteAccount is blocked and returns exact blocking room IDs (Req 18.1, 18.2, 18.3)', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.uuid(),
+        fc.uniqueArray(fc.uuid(), { minLength: 1, maxLength: 10 }),
+        async (userId: string, blockingRoomIds: string[]) => {
+          // Arrange: user exists with correct password
+          const user = makeUser({ id: userId });
+          mockRepo.findOne.mockResolvedValue(user);
 
-            // Arrange: RoomOwnershipService returns the blocking room IDs
-            mockRoomOwnershipService.checkBlockingRooms.mockResolvedValue({
-              blockedRoomIds: blockingRoomIds,
-            });
+          // Arrange: RoomOwnershipService returns the blocking room IDs
+          mockRoomOwnershipService.checkBlockingRooms.mockResolvedValue({
+            blockedRoomIds: blockingRoomIds,
+          });
 
-            // Act
-            const result = await service.deleteAccount(
-              userId,
-              makeDeleteInput(),
-            );
+          // Act
+          const result = await service.deleteAccount(userId, makeDeleteInput());
 
-            // Assert: deletion is blocked
-            expect(result.success).toBe(false);
+          // Assert: deletion is blocked
+          expect(result.success).toBe(false);
 
-            // Assert: blockedByRoomIds contains exactly the blocking room IDs
-            expect(result.blockedByRoomIds).toBeDefined();
-            expect([...result.blockedByRoomIds!].sort()).toEqual(
-              [...blockingRoomIds].sort(),
-            );
+          // Assert: blockedByRoomIds contains exactly the blocking room IDs
+          expect(result.blockedByRoomIds).toBeDefined();
+          expect([...result.blockedByRoomIds!].sort()).toEqual(
+            [...blockingRoomIds].sort(),
+          );
 
-            // Assert: no data was deleted — repository.remove was NOT called
-            expect(mockRepo.remove).not.toHaveBeenCalled();
+          // Assert: no data was deleted — repository.remove was NOT called
+          expect(mockRepo.remove).not.toHaveBeenCalled();
 
-            // Assert: user was NOT added to denylist
-            expect(mockAuthService.revokeUser).not.toHaveBeenCalled();
+          // Assert: user was NOT added to denylist
+          expect(mockAuthService.revokeUser).not.toHaveBeenCalled();
 
-            // Assert: no Redis event was published
-            expect(mockRedis.publish).not.toHaveBeenCalled();
+          // Assert: no Redis event was published
+          expect(mockRedis.publish).not.toHaveBeenCalled();
 
-            // Assert: the ownership check was called with the correct userId
-            expect(
-              mockRoomOwnershipService.checkBlockingRooms,
-            ).toHaveBeenCalledWith(userId);
+          // Assert: the ownership check was called with the correct userId
+          expect(
+            mockRoomOwnershipService.checkBlockingRooms,
+          ).toHaveBeenCalledWith(userId);
 
-            // Clear call history for next iteration
-            mockRepo.remove.mockClear();
-            mockAuthService.revokeUser.mockClear();
-            mockRedis.publish.mockClear();
-            mockRoomOwnershipService.checkBlockingRooms.mockClear();
-          },
-        ),
-      );
-    },
-    60_000,
-  );
+          // Clear call history for next iteration
+          mockRepo.remove.mockClear();
+          mockAuthService.revokeUser.mockClear();
+          mockRedis.publish.mockClear();
+          mockRoomOwnershipService.checkBlockingRooms.mockClear();
+        },
+      ),
+    );
+  }, 60_000);
 
   // ── Scenario 2: User owns only empty rooms (sole member) → proceeds ─────
 
-  it(
-    'PROPERTY: for any user owning only empty rooms (sole member), deleteAccount succeeds (Req 18.4, 18.5, 14.10)',
-    async () => {
-      await fc.assert(
-        fc.asyncProperty(fc.uuid(), async (userId: string) => {
-          // Arrange: user exists with correct password
-          const user = makeUser({ id: userId });
-          mockRepo.findOne.mockResolvedValue(user);
+  it('PROPERTY: for any user owning only empty rooms (sole member), deleteAccount succeeds (Req 18.4, 18.5, 14.10)', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.uuid(), async (userId: string) => {
+        // Arrange: user exists with correct password
+        const user = makeUser({ id: userId });
+        mockRepo.findOne.mockResolvedValue(user);
 
-          // Arrange: RoomOwnershipService returns NO blocking rooms
-          // (user owns rooms but they are all empty — no other members)
-          mockRoomOwnershipService.checkBlockingRooms.mockResolvedValue({
-            blockedRoomIds: [],
-          });
+        // Arrange: RoomOwnershipService returns NO blocking rooms
+        // (user owns rooms but they are all empty — no other members)
+        mockRoomOwnershipService.checkBlockingRooms.mockResolvedValue({
+          blockedRoomIds: [],
+        });
 
-          // Act
-          const result = await service.deleteAccount(
-            userId,
-            makeDeleteInput(),
-          );
+        // Act
+        const result = await service.deleteAccount(userId, makeDeleteInput());
 
-          // Assert: deletion succeeds
-          expect(result.success).toBe(true);
+        // Assert: deletion succeeds
+        expect(result.success).toBe(true);
 
-          // Assert: user was deleted from repository
-          expect(mockRepo.remove).toHaveBeenCalledWith(user);
+        // Assert: user was deleted from repository
+        expect(mockRepo.remove).toHaveBeenCalledWith(user);
 
-          // Assert: user was added to denylist (Req 14.5)
-          expect(mockAuthService.revokeUser).toHaveBeenCalledWith(userId);
+        // Assert: user was added to denylist (Req 14.5)
+        expect(mockAuthService.revokeUser).toHaveBeenCalledWith(userId);
 
-          // Assert: user:deleted event was published to Redis
-          expect(mockRedis.publish).toHaveBeenCalledWith(
-            `user:deleted:${userId}`,
-            userId,
-          );
+        // Assert: user:deleted event was published to Redis
+        expect(mockRedis.publish).toHaveBeenCalledWith(
+          `user:deleted:${userId}`,
+          userId,
+        );
 
-          // Clear call history for next iteration
-          mockRepo.remove.mockClear();
-          mockAuthService.revokeUser.mockClear();
-          mockRedis.publish.mockClear();
-          mockRoomOwnershipService.checkBlockingRooms.mockClear();
-        }),
-      );
-    },
-    60_000,
-  );
+        // Clear call history for next iteration
+        mockRepo.remove.mockClear();
+        mockAuthService.revokeUser.mockClear();
+        mockRedis.publish.mockClear();
+        mockRoomOwnershipService.checkBlockingRooms.mockClear();
+      }),
+    );
+  }, 60_000);
 
   // ── Scenario 3: User owns no rooms → proceeds normally ──────────────────
 
-  it(
-    'PROPERTY: for any user who owns no rooms, deleteAccount succeeds normally (Req 18.5)',
-    async () => {
-      await fc.assert(
-        fc.asyncProperty(fc.uuid(), async (userId: string) => {
-          // Arrange: user exists with correct password
+  it('PROPERTY: for any user who owns no rooms, deleteAccount succeeds normally (Req 18.5)', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.uuid(), async (userId: string) => {
+        // Arrange: user exists with correct password
+        const user = makeUser({ id: userId });
+        mockRepo.findOne.mockResolvedValue(user);
+
+        // Arrange: RoomOwnershipService returns empty — user owns no rooms at all
+        mockRoomOwnershipService.checkBlockingRooms.mockResolvedValue({
+          blockedRoomIds: [],
+        });
+
+        // Act
+        const result = await service.deleteAccount(userId, makeDeleteInput());
+
+        // Assert: deletion succeeds
+        expect(result.success).toBe(true);
+
+        // Assert: user entity was permanently removed
+        expect(mockRepo.remove).toHaveBeenCalledWith(user);
+
+        // Assert: user added to denylist
+        expect(mockAuthService.revokeUser).toHaveBeenCalledWith(userId);
+
+        // Assert: Redis event published
+        expect(mockRedis.publish).toHaveBeenCalledWith(
+          `user:deleted:${userId}`,
+          userId,
+        );
+
+        // Clear call history for next iteration
+        mockRepo.remove.mockClear();
+        mockAuthService.revokeUser.mockClear();
+        mockRedis.publish.mockClear();
+        mockRoomOwnershipService.checkBlockingRooms.mockClear();
+      }),
+    );
+  }, 60_000);
+
+  // ── Scenario 4: Blocking room IDs set is exact (no extras, no missing) ──
+
+  it('PROPERTY: the blockedByRoomIds in the result exactly matches the blocking rooms from the ownership check (Req 18.3)', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.uuid(),
+        fc.uniqueArray(fc.uuid(), { minLength: 1, maxLength: 20 }),
+        async (userId: string, roomIds: string[]) => {
+          // Arrange
           const user = makeUser({ id: userId });
           mockRepo.findOne.mockResolvedValue(user);
-
-          // Arrange: RoomOwnershipService returns empty — user owns no rooms at all
           mockRoomOwnershipService.checkBlockingRooms.mockResolvedValue({
-            blockedRoomIds: [],
+            blockedRoomIds: roomIds,
           });
 
           // Act
-          const result = await service.deleteAccount(
-            userId,
-            makeDeleteInput(),
-          );
+          const result = await service.deleteAccount(userId, makeDeleteInput());
 
-          // Assert: deletion succeeds
-          expect(result.success).toBe(true);
-
-          // Assert: user entity was permanently removed
-          expect(mockRepo.remove).toHaveBeenCalledWith(user);
-
-          // Assert: user added to denylist
-          expect(mockAuthService.revokeUser).toHaveBeenCalledWith(userId);
-
-          // Assert: Redis event published
-          expect(mockRedis.publish).toHaveBeenCalledWith(
-            `user:deleted:${userId}`,
-            userId,
-          );
+          // Assert: the result contains exactly the same room IDs — no more, no less
+          expect(result.success).toBe(false);
+          expect(result.blockedByRoomIds).toHaveLength(roomIds.length);
+          expect(new Set(result.blockedByRoomIds)).toEqual(new Set(roomIds));
 
           // Clear call history for next iteration
           mockRepo.remove.mockClear();
           mockAuthService.revokeUser.mockClear();
           mockRedis.publish.mockClear();
           mockRoomOwnershipService.checkBlockingRooms.mockClear();
-        }),
-      );
-    },
-    60_000,
-  );
-
-  // ── Scenario 4: Blocking room IDs set is exact (no extras, no missing) ──
-
-  it(
-    'PROPERTY: the blockedByRoomIds in the result exactly matches the blocking rooms from the ownership check (Req 18.3)',
-    async () => {
-      await fc.assert(
-        fc.asyncProperty(
-          fc.uuid(),
-          fc.uniqueArray(fc.uuid(), { minLength: 1, maxLength: 20 }),
-          async (userId: string, roomIds: string[]) => {
-            // Arrange
-            const user = makeUser({ id: userId });
-            mockRepo.findOne.mockResolvedValue(user);
-            mockRoomOwnershipService.checkBlockingRooms.mockResolvedValue({
-              blockedRoomIds: roomIds,
-            });
-
-            // Act
-            const result = await service.deleteAccount(
-              userId,
-              makeDeleteInput(),
-            );
-
-            // Assert: the result contains exactly the same room IDs — no more, no less
-            expect(result.success).toBe(false);
-            expect(result.blockedByRoomIds).toHaveLength(roomIds.length);
-            expect(new Set(result.blockedByRoomIds)).toEqual(new Set(roomIds));
-
-            // Clear call history for next iteration
-            mockRepo.remove.mockClear();
-            mockAuthService.revokeUser.mockClear();
-            mockRedis.publish.mockClear();
-            mockRoomOwnershipService.checkBlockingRooms.mockClear();
-          },
-        ),
-      );
-    },
-    60_000,
-  );
+        },
+      ),
+    );
+  }, 60_000);
 
   // ── Scenario 5: Password verification still happens before ownership check ──
 
-  it(
-    'PROPERTY: for any userId and any incorrect password, deleteAccount throws UNAUTHENTICATED before checking ownership (Req 14.2)',
-    async () => {
-      // Override bcrypt.compare mock to return false for wrong passwords
-      const bcrypt = jest.requireMock('bcrypt') as { compare: jest.Mock };
+  it('PROPERTY: for any userId and any incorrect password, deleteAccount throws UNAUTHENTICATED before checking ownership (Req 14.2)', async () => {
+    // Override bcrypt.compare mock to return false for wrong passwords
+    const bcrypt = jest.requireMock('bcrypt') as { compare: jest.Mock };
 
-      await fc.assert(
-        fc.asyncProperty(
-          fc.uuid(),
-          fc.string({ minLength: 8, maxLength: 72 }),
-          async (userId: string, wrongPassword: string) => {
-            // Ensure the generated password is different from the real one
-            fc.pre(wrongPassword !== TEST_PASSWORD);
+    await fc.assert(
+      fc.asyncProperty(
+        fc.uuid(),
+        fc.string({ minLength: 8, maxLength: 72 }),
+        async (userId: string, wrongPassword: string) => {
+          // Ensure the generated password is different from the real one
+          fc.pre(wrongPassword !== TEST_PASSWORD);
 
-            // Override bcrypt.compare for this iteration to simulate wrong password
-            bcrypt.compare.mockImplementationOnce(async () => false);
+          // Override bcrypt.compare for this iteration to simulate wrong password
+          bcrypt.compare.mockImplementationOnce(async () => false);
 
-            // Arrange: user exists
-            const user = makeUser({ id: userId });
-            mockRepo.findOne.mockResolvedValue(user);
+          // Arrange: user exists
+          const user = makeUser({ id: userId });
+          mockRepo.findOne.mockResolvedValue(user);
 
-            // Act & Assert: must throw before ever checking ownership
-            let error: GraphQLError | undefined;
-            try {
-              await service.deleteAccount(
-                userId,
-                makeDeleteInput(wrongPassword),
-              );
-            } catch (err) {
-              error = err as GraphQLError;
-            }
+          // Act & Assert: must throw before ever checking ownership
+          let error: GraphQLError | undefined;
+          try {
+            await service.deleteAccount(userId, makeDeleteInput(wrongPassword));
+          } catch (err) {
+            error = err as GraphQLError;
+          }
 
-            expect(error).toBeDefined();
-            expect(
-              (error!.extensions as Record<string, unknown>)['code'],
-            ).toBe('UNAUTHENTICATED');
+          expect(error).toBeDefined();
+          expect((error!.extensions as Record<string, unknown>)['code']).toBe(
+            'UNAUTHENTICATED',
+          );
 
-            // Assert: ownership service was never called — password check comes first
-            expect(
-              mockRoomOwnershipService.checkBlockingRooms,
-            ).not.toHaveBeenCalled();
+          // Assert: ownership service was never called — password check comes first
+          expect(
+            mockRoomOwnershipService.checkBlockingRooms,
+          ).not.toHaveBeenCalled();
 
-            // Assert: no data was modified
-            expect(mockRepo.remove).not.toHaveBeenCalled();
-            expect(mockAuthService.revokeUser).not.toHaveBeenCalled();
-            expect(mockRedis.publish).not.toHaveBeenCalled();
+          // Assert: no data was modified
+          expect(mockRepo.remove).not.toHaveBeenCalled();
+          expect(mockAuthService.revokeUser).not.toHaveBeenCalled();
+          expect(mockRedis.publish).not.toHaveBeenCalled();
 
-            // Clear call history for next iteration
-            mockRepo.remove.mockClear();
-            mockAuthService.revokeUser.mockClear();
-            mockRedis.publish.mockClear();
-            mockRoomOwnershipService.checkBlockingRooms.mockClear();
-          },
-        ),
-      );
-    },
-    60_000,
-  );
+          // Clear call history for next iteration
+          mockRepo.remove.mockClear();
+          mockAuthService.revokeUser.mockClear();
+          mockRedis.publish.mockClear();
+          mockRoomOwnershipService.checkBlockingRooms.mockClear();
+        },
+      ),
+    );
+  }, 60_000);
 });
 
 // ── Unit Tests: deleteAccount gating logic ───────────────────────────────────

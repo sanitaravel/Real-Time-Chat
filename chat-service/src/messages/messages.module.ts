@@ -12,7 +12,6 @@ import { MessageSerializer } from './message.serializer';
 import { MessagesResolver } from './messages.resolver';
 import { MessagesService } from './messages.service';
 
-
 /**
  * MessagesModule provides message persistence and real-time delivery functionality.
  *

@@ -46,9 +46,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   async validate(payload: JwtPayload): Promise<JwtPayload> {
     const isDenied = await this.denylistService.isUserDenylisted(payload.sub);
     if (isDenied) {
-      this.logger.warn(
-        `JWT rejected: user ${payload.sub} is on the denylist`,
-      );
+      this.logger.warn(`JWT rejected: user ${payload.sub} is on the denylist`);
       throw new UnauthorizedException({
         code: 'UNAUTHENTICATED',
         message: 'Authentication required',

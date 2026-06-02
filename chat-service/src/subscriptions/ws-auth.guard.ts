@@ -59,7 +59,9 @@ export class WsAuthGuard implements CanActivate {
     }
 
     // For WebSocket subscriptions, try to get the token from the extra field
-    const token = (ctx as Record<string, unknown>)?.['token'] as string | undefined;
+    const token = (ctx as Record<string, unknown>)?.['token'] as
+      | string
+      | undefined;
     if (!token) {
       throw new GraphQLError('Authentication required', {
         extensions: { code: 'UNAUTHENTICATED' },
@@ -80,7 +82,9 @@ export class WsAuthGuard implements CanActivate {
     // Check denylist
     const isDenied = await this.denylistService.isUserDenylisted(payload.sub);
     if (isDenied) {
-      this.logger.warn(`WebSocket JWT rejected: user ${payload.sub} is on the denylist`);
+      this.logger.warn(
+        `WebSocket JWT rejected: user ${payload.sub} is on the denylist`,
+      );
       throw new GraphQLError('Authentication required', {
         extensions: { code: 'UNAUTHENTICATED' },
       });

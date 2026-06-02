@@ -134,14 +134,14 @@ export default AppDataSource;
 
 ### Column type mapping
 
-| TypeScript type | TypeORM column type | Notes |
-|---|---|---|
-| `string` (short) | `varchar(N)` | Specify `length` |
-| `string` (long/unbounded) | `text` | For hashes, URLs, message bodies |
-| `boolean` | `boolean` | |
-| `Date` | `timestamptz` | Always timezone-aware |
-| `number` (counter) | `bigint` | For sequence numbers; read back as `string` from PG driver — parse with `parseInt` |
-| `string` (UUID FK) | `uuid` | Use `@Column({ type: 'uuid' })` |
+| TypeScript type           | TypeORM column type | Notes                                                                              |
+| ------------------------- | ------------------- | ---------------------------------------------------------------------------------- |
+| `string` (short)          | `varchar(N)`        | Specify `length`                                                                   |
+| `string` (long/unbounded) | `text`              | For hashes, URLs, message bodies                                                   |
+| `boolean`                 | `boolean`           |                                                                                    |
+| `Date`                    | `timestamptz`       | Always timezone-aware                                                              |
+| `number` (counter)        | `bigint`            | For sequence numbers; read back as `string` from PG driver — parse with `parseInt` |
+| `string` (UUID FK)        | `uuid`              | Use `@Column({ type: 'uuid' })`                                                    |
 
 ---
 

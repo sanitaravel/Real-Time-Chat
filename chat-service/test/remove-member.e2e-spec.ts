@@ -21,7 +21,10 @@ import { DataSource } from 'typeorm';
 
 import { JwtAuthGuard } from '../src/auth/jwt-auth/jwt-auth.guard';
 import { REDIS_CLIENT } from '../src/auth/redis.provider';
-import { BROKER_MEMBER_REMOVED, BrokerMemberRemovedPayload } from '../src/broker/broker.events';
+import {
+  BROKER_MEMBER_REMOVED,
+  BrokerMemberRemovedPayload,
+} from '../src/broker/broker.events';
 import { BrokerService } from '../src/broker/broker.service';
 import { FileService } from '../src/file/file.service';
 import { MessageEntity } from '../src/messages/entities/message.entity';
@@ -70,7 +73,6 @@ class TestJwtAuthGuard implements CanActivate {
     }
   }
 }
-
 
 /**
  * Integration tests for the removeMember mutation.
@@ -218,7 +220,11 @@ describe('removeMember integration (real PostgreSQL)', () => {
         {
           provide: FileService,
           useValue: {
-            storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+            storeAvatar: jest
+              .fn()
+              .mockResolvedValue(
+                'http://localhost:3000/uploads/avatars/test.jpg',
+              ),
           },
         },
       ],
@@ -295,10 +301,9 @@ describe('removeMember integration (real PostgreSQL)', () => {
       `DELETE FROM room_memberships WHERE room_id = $1`,
       [roomId],
     );
-    await appDataSource.query(
-      `DELETE FROM room_sequences WHERE room_id = $1`,
-      [roomId],
-    );
+    await appDataSource.query(`DELETE FROM room_sequences WHERE room_id = $1`, [
+      roomId,
+    ]);
     await appDataSource.query(`DELETE FROM chat_rooms WHERE id = $1`, [roomId]);
   });
 

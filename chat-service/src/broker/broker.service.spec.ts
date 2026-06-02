@@ -14,7 +14,6 @@ import {
 import { BrokerService } from './broker.service';
 import { REDIS_PUB_CLIENT, REDIS_SUB_CLIENT } from './redis-pubsub.provider';
 
-
 describe('BrokerService', () => {
   let service: BrokerService;
   let mockPubClient: {
@@ -56,11 +55,16 @@ describe('BrokerService', () => {
     };
 
     // Capture the 'message' handler when BrokerService sets it up
-    mockSubClient.on.mockImplementation((event: string, handler: (...args: unknown[]) => void) => {
-      if (event === 'message') {
-        messageHandler = handler as (channel: string, message: string) => void;
-      }
-    });
+    mockSubClient.on.mockImplementation(
+      (event: string, handler: (...args: unknown[]) => void) => {
+        if (event === 'message') {
+          messageHandler = handler as (
+            channel: string,
+            message: string,
+          ) => void;
+        }
+      },
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -104,7 +108,9 @@ describe('BrokerService', () => {
       try {
         await service.publishMessage(event);
       } catch (error) {
-        expect((error as GraphQLError).extensions?.['code']).toBe('SERVICE_UNAVAILABLE');
+        expect((error as GraphQLError).extensions?.['code']).toBe(
+          'SERVICE_UNAVAILABLE',
+        );
       }
     });
 
@@ -122,7 +128,9 @@ describe('BrokerService', () => {
 
       await service.subscribeToRoom(roomId);
 
-      expect(mockSubClient.subscribe).toHaveBeenCalledWith(`chat:room:${roomId}`);
+      expect(mockSubClient.subscribe).toHaveBeenCalledWith(
+        `chat:room:${roomId}`,
+      );
     });
 
     it('does not throw if subscribe fails (logs error instead)', async () => {
@@ -141,7 +149,9 @@ describe('BrokerService', () => {
 
       await service.unsubscribeFromRoom(roomId);
 
-      expect(mockSubClient.unsubscribe).toHaveBeenCalledWith(`chat:room:${roomId}`);
+      expect(mockSubClient.unsubscribe).toHaveBeenCalledWith(
+        `chat:room:${roomId}`,
+      );
     });
   });
 
@@ -287,10 +297,9 @@ describe('BrokerService', () => {
 
       messageHandler(channel, payload);
 
-      expect(mockEventEmitter.emit).toHaveBeenCalledWith(
-        BROKER_USER_DELETED,
-        { userId },
-      );
+      expect(mockEventEmitter.emit).toHaveBeenCalledWith(BROKER_USER_DELETED, {
+        userId,
+      });
     });
 
     it('does not throw for unknown channel prefixes (logs warning)', () => {

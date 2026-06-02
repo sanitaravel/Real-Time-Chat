@@ -57,10 +57,7 @@ describe('Property 9: JWT Denylist Enforcement After Account Deletion', () => {
       };
 
       // Instantiate JwtStrategy directly to avoid NestJS DI complexity in unit tests
-      strategy = new JwtStrategy(
-        mockConfigService as never,
-        denylistService,
-      );
+      strategy = new JwtStrategy(mockConfigService as never, denylistService);
     });
 
     it('PROPERTY: for any userId on the denylist, validate() rejects the JWT with UnauthorizedException', async () => {
@@ -164,15 +161,23 @@ describe('Property 9: JWT Denylist Enforcement After Account Deletion', () => {
        * JwtAuthGuard.handleRequest() must return the user payload unchanged.
        */
       fc.assert(
-        fc.property(fc.uuid(), fc.string({ minLength: 1, maxLength: 50 }), (userId: string, username: string) => {
-          const payload = buildPayload(userId);
-          // Override username with the generated one for variety
-          const testPayload: JwtPayload = { ...payload, username };
+        fc.property(
+          fc.uuid(),
+          fc.string({ minLength: 1, maxLength: 50 }),
+          (userId: string, username: string) => {
+            const payload = buildPayload(userId);
+            // Override username with the generated one for variety
+            const testPayload: JwtPayload = { ...payload, username };
 
-          const result = guard.handleRequest<JwtPayload>(null, testPayload, null);
+            const result = guard.handleRequest<JwtPayload>(
+              null,
+              testPayload,
+              null,
+            );
 
-          expect(result).toEqual(testPayload);
-        }),
+            expect(result).toEqual(testPayload);
+          },
+        ),
       );
     });
   });

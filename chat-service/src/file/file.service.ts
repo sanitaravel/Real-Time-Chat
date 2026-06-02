@@ -125,7 +125,9 @@ export class FileService {
 
       // AI-generated: Return a resolvable absolute URL; ServeStaticModule serves /uploads/*
       const url = `http://localhost:${this.port}/uploads/avatars/${filename}`;
-      this.logger.log(`Avatar stored: avatars/${filename} (${bytesWritten} bytes)`);
+      this.logger.log(
+        `Avatar stored: avatars/${filename} (${bytesWritten} bytes)`,
+      );
       return url;
     } catch (err: unknown) {
       // AI-generated: Clean up any partially written file to avoid broken state (Req 4.22)

@@ -5,12 +5,14 @@
 - Write commits in the imperative mood: `Add JWT denylist check`, not `Added` or `Adding`.
 - Keep the subject line under 72 characters.
 - Reference the relevant task or requirement in the body when applicable:
+
   ```
   Add JWT denylist check on every token validation
 
   Implements requirement 2.5 and 14.5. Checks Redis SET denylist:{userId}
   before accepting any JWT, ensuring deleted users cannot re-authenticate.
   ```
+
 - One logical change per commit. Do not bundle unrelated changes.
 - Never commit generated files (`dist/`, `build/`, `coverage/`) — these are covered by `.gitignore`.
 - Never commit `.env` or any file containing real secrets. Only `.env.example` with placeholders is committed.

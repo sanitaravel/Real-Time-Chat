@@ -13,13 +13,16 @@ import { IsUUID, IsOptional, IsInt, Min, Max } from 'class-validator';
  */
 @ArgsType()
 export class MessageHistoryArgs {
-  @Field(() => ID, { description: 'UUID of the chat room to fetch messages from.' })
+  @Field(() => ID, {
+    description: 'UUID of the chat room to fetch messages from.',
+  })
   @IsUUID('4', { message: 'roomId must be a valid UUID' })
   roomId!: string;
 
   @Field(() => Int, {
     nullable: true,
-    description: 'Maximum number of messages to return (1–100). Defaults to 100.',
+    description:
+      'Maximum number of messages to return (1–100). Defaults to 100.',
   })
   @IsOptional()
   @IsInt()
@@ -29,7 +32,8 @@ export class MessageHistoryArgs {
 
   @Field(() => Int, {
     nullable: true,
-    description: 'Cursor: only return messages with sequence_number strictly less than this value.',
+    description:
+      'Cursor: only return messages with sequence_number strictly less than this value.',
   })
   @IsOptional()
   @IsInt()

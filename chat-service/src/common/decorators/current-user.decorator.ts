@@ -17,7 +17,7 @@ import { JwtPayload } from '@real-time-chat/shared';
 export const CurrentUser = createParamDecorator(
   (_data: unknown, context: ExecutionContext): JwtPayload => {
     const ctx = GqlExecutionContext.create(context);
-     
+
     return ctx.getContext().req.user as JwtPayload;
   },
 );

@@ -23,9 +23,11 @@ import {
 } from './dto/update-room.input';
 import { ChatRoomEntity } from './entities/chat-room.entity';
 import { InvitationEntity } from './entities/invitation.entity';
-import { RoomMembershipEntity, RoomRole } from './entities/room-membership.entity';
+import {
+  RoomMembershipEntity,
+  RoomRole,
+} from './entities/room-membership.entity';
 import { RoomsService } from './rooms.service';
-
 
 /**
  * Unit tests for RoomsService.
@@ -63,7 +65,9 @@ describe('RoomsService', () => {
 
   /** Mock FileService */
   const mockFileService = {
-    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+    storeAvatar: jest
+      .fn()
+      .mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
   };
 
   /** Mock RoomMembership repository returned by getRepository */
@@ -122,7 +126,9 @@ describe('RoomsService', () => {
 
     it('creates a RoomMembershipEntity for the creator', async () => {
       const savedRoom: Partial<ChatRoomEntity> = {
-        id: 'room-uuid-002', name: roomName, ownerId: userId,
+        id: 'room-uuid-002',
+        name: roomName,
+        ownerId: userId,
       };
       mockManager.create.mockImplementation(
         (_E: unknown, data: Record<string, unknown>) => ({ ...data }),
@@ -142,7 +148,9 @@ describe('RoomsService', () => {
 
     it('creates a RoomSequenceEntity with seq=0 for the new room', async () => {
       const savedRoom: Partial<ChatRoomEntity> = {
-        id: 'room-uuid-003', name: roomName, ownerId: userId,
+        id: 'room-uuid-003',
+        name: roomName,
+        ownerId: userId,
       };
       mockManager.create.mockImplementation(
         (_E: unknown, data: Record<string, unknown>) => ({ ...data }),
@@ -162,7 +170,9 @@ describe('RoomsService', () => {
 
     it('sets ownerId to the requesting user (Req 4.5)', async () => {
       const savedRoom: Partial<ChatRoomEntity> = {
-        id: 'room-uuid-004', name: roomName, ownerId: userId,
+        id: 'room-uuid-004',
+        name: roomName,
+        ownerId: userId,
       };
       mockManager.create.mockImplementation(
         (_E: unknown, data: Record<string, unknown>) => ({ ...data }),
@@ -178,10 +188,14 @@ describe('RoomsService', () => {
 
     it('allows duplicate room names (Req 4.4)', async () => {
       const savedRoom1: Partial<ChatRoomEntity> = {
-        id: 'room-uuid-005', name: roomName, ownerId: userId,
+        id: 'room-uuid-005',
+        name: roomName,
+        ownerId: userId,
       };
       const savedRoom2: Partial<ChatRoomEntity> = {
-        id: 'room-uuid-006', name: roomName, ownerId: userId,
+        id: 'room-uuid-006',
+        name: roomName,
+        ownerId: userId,
       };
 
       mockManager.create.mockImplementation(
@@ -215,7 +229,9 @@ describe('RoomsService', () => {
         (_E: unknown, data: Record<string, unknown>) => ({ ...data }),
       );
       const savedRoom: Partial<ChatRoomEntity> = {
-        id: 'room-uuid-007', name: roomName, ownerId: userId,
+        id: 'room-uuid-007',
+        name: roomName,
+        ownerId: userId,
       };
       mockManager.save
         .mockResolvedValueOnce(savedRoom)
@@ -316,16 +332,17 @@ describe('RoomsService', () => {
     it('does not call userExists when requester is not a member (Req 4.7)', async () => {
       (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(null);
 
-      await expect(
-        service.inviteUser(requesterId, validInput),
-      ).rejects.toThrow(GraphQLError);
+      await expect(service.inviteUser(requesterId, validInput)).rejects.toThrow(
+        GraphQLError,
+      );
 
       expect(mockUserServiceClient.userExists).not.toHaveBeenCalled();
     });
 
     it('throws NOT_FOUND when target user does not exist (Req 4.9)', async () => {
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(requesterMembership);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(
+        requesterMembership,
+      );
       mockUserServiceClient.userExists.mockResolvedValue(false);
 
       await expect(
@@ -355,9 +372,9 @@ describe('RoomsService', () => {
       mockUserServiceClient.userExists.mockResolvedValue(true);
       mockDataSource.transaction.mockRejectedValueOnce(new Error('DB error'));
 
-      await expect(
-        service.inviteUser(requesterId, validInput),
-      ).rejects.toThrow('DB error');
+      await expect(service.inviteUser(requesterId, validInput)).rejects.toThrow(
+        'DB error',
+      );
       expect(mockRedisClient.publish).not.toHaveBeenCalled();
     });
   });
@@ -373,7 +390,12 @@ describe('RoomsService', () => {
 
     it('promotes a member to admin and returns the updated membership (Req 15.2)', async () => {
       const callerMembership = { roomId, userId: ownerId, role: 'owner' };
-      const targetMembership = { roomId, userId: targetId, role: 'member', joinedAt: new Date() };
+      const targetMembership = {
+        roomId,
+        userId: targetId,
+        role: 'member',
+        joinedAt: new Date(),
+      };
 
       (mockMembershipRepo.findOne as jest.Mock)
         .mockResolvedValueOnce(callerMembership)
@@ -393,8 +415,9 @@ describe('RoomsService', () => {
     it('throws FORBIDDEN when caller is not the room owner (Req 15.3)', async () => {
       const callerMembership = { roomId, userId: ownerId, role: 'member' };
 
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(
+        callerMembership,
+      );
 
       await expect(
         service.grantAdmin(ownerId, validInput),
@@ -406,8 +429,9 @@ describe('RoomsService', () => {
     it('throws FORBIDDEN when caller is an admin but not owner (Req 15.3)', async () => {
       const callerMembership = { roomId, userId: ownerId, role: 'admin' };
 
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(
+        callerMembership,
+      );
 
       await expect(
         service.grantAdmin(ownerId, validInput),
@@ -417,8 +441,7 @@ describe('RoomsService', () => {
     });
 
     it('throws FORBIDDEN when caller is not a member of the room (Req 15.3)', async () => {
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(null);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(null);
 
       await expect(
         service.grantAdmin(ownerId, validInput),
@@ -523,8 +546,9 @@ describe('RoomsService', () => {
     it('throws BAD_USER_INPUT when transferring ownership to self (Req 16.5)', async () => {
       const callerMembership = { roomId, userId: ownerId, role: 'owner' };
 
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(
+        callerMembership,
+      );
 
       await expect(
         service.transferOwnership(ownerId, { roomId, userId: ownerId }),
@@ -550,8 +574,9 @@ describe('RoomsService', () => {
     it('throws FORBIDDEN when caller is not the room owner (Req 16.3)', async () => {
       const callerMembership = { roomId, userId: ownerId, role: 'member' };
 
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(
+        callerMembership,
+      );
 
       await expect(
         service.transferOwnership(ownerId, validInput),
@@ -563,8 +588,9 @@ describe('RoomsService', () => {
     it('throws FORBIDDEN when caller is an admin but not owner (Req 16.3)', async () => {
       const callerMembership = { roomId, userId: ownerId, role: 'admin' };
 
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(
+        callerMembership,
+      );
 
       await expect(
         service.transferOwnership(ownerId, validInput),
@@ -574,8 +600,7 @@ describe('RoomsService', () => {
     });
 
     it('throws FORBIDDEN when caller is not a member of the room (Req 16.3)', async () => {
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(null);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(null);
 
       await expect(
         service.transferOwnership(ownerId, validInput),
@@ -733,7 +758,6 @@ describe('InviteUserInput validation', () => {
   });
 });
 
-
 // ── Property-Based Tests: Room Description Length Validation ──────────────────
 // Feature: real-time-chat, Property 6: Text Field Length Validation (Room Description)
 // Validates: Requirements 4.11, 4.12
@@ -744,29 +768,21 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
   describe('MaxCodepointsConstraint — validator', () => {
     const validator = new MaxCodepointsConstraint();
 
-    fcIt.prop(
-      [fc.fullUnicodeString({ minLength: 0, maxLength: 300 })],
-      { numRuns: 100 },
-    )(
-      'accepts any string with codepoint count ≤ 300',
-      (str: string) => {
-        const codepointCount = Array.from(str).length;
-        expect(codepointCount).toBeLessThanOrEqual(300);
-        expect(validator.validate(str)).toBe(true);
-      },
-    );
+    fcIt.prop([fc.fullUnicodeString({ minLength: 0, maxLength: 300 })], {
+      numRuns: 100,
+    })('accepts any string with codepoint count ≤ 300', (str: string) => {
+      const codepointCount = Array.from(str).length;
+      expect(codepointCount).toBeLessThanOrEqual(300);
+      expect(validator.validate(str)).toBe(true);
+    });
 
-    fcIt.prop(
-      [fc.fullUnicodeString({ minLength: 301, maxLength: 400 })],
-      { numRuns: 100 },
-    )(
-      'rejects any string with codepoint count > 300',
-      (str: string) => {
-        const codepointCount = Array.from(str).length;
-        expect(codepointCount).toBeGreaterThan(300);
-        expect(validator.validate(str)).toBe(false);
-      },
-    );
+    fcIt.prop([fc.fullUnicodeString({ minLength: 301, maxLength: 400 })], {
+      numRuns: 100,
+    })('rejects any string with codepoint count > 300', (str: string) => {
+      const codepointCount = Array.from(str).length;
+      expect(codepointCount).toBeGreaterThan(300);
+      expect(validator.validate(str)).toBe(false);
+    });
 
     it('counts multi-byte characters by codepoint, not UTF-16 code units', () => {
       const emoji = '😀';
@@ -812,7 +828,9 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
 
     fcIt.prop(
       [
-        fc.fullUnicodeString({ minLength: 1, maxLength: 299 }).filter(s => !s.includes('\u0000')),
+        fc
+          .fullUnicodeString({ minLength: 1, maxLength: 299 })
+          .filter((s) => !s.includes('\u0000')),
         fc.integer({ min: 0, max: 299 }),
       ],
       { numRuns: 100 },
@@ -828,14 +846,15 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
     );
 
     fcIt.prop(
-      [fc.fullUnicodeString({ minLength: 0, maxLength: 300 }).filter(s => !s.includes('\u0000'))],
+      [
+        fc
+          .fullUnicodeString({ minLength: 0, maxLength: 300 })
+          .filter((s) => !s.includes('\u0000')),
+      ],
       { numRuns: 100 },
-    )(
-      'accepts any string without null bytes',
-      (str: string) => {
-        expect(validator.validate(str)).toBe(true);
-      },
-    );
+    )('accepts any string without null bytes', (str: string) => {
+      expect(validator.validate(str)).toBe(true);
+    });
 
     it('rejects a string that is only a null byte', () => {
       expect(validator.validate('\u0000')).toBe(false);
@@ -895,7 +914,9 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
     };
 
     const mockFileService = {
-      storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+      storeAvatar: jest
+        .fn()
+        .mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
     };
 
     beforeEach(async () => {
@@ -909,7 +930,7 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
           { provide: REDIS_CLIENT, useValue: mockRedisClient },
           { provide: UserServiceClient, useValue: mockUserServiceClient },
           { provide: FileService, useValue: mockFileService },
-        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+          { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         ],
       }).compile();
 
@@ -917,7 +938,11 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
     });
 
     fcIt.prop(
-      [fc.fullUnicodeString({ minLength: 0, maxLength: 300 }).filter(s => !s.includes('\u0000'))],
+      [
+        fc
+          .fullUnicodeString({ minLength: 0, maxLength: 300 })
+          .filter((s) => !s.includes('\u0000')),
+      ],
       { numRuns: 100 },
     )(
       'updateRoom succeeds for any valid description (≤ 300 codepoints, no null bytes)',
@@ -926,7 +951,9 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
         expect(description.includes('\u0000')).toBe(false);
 
         mockRoomRepo.findOne.mockResolvedValue({ ...mockRoom });
-        mockRoomRepo.save.mockImplementation(async (room: ChatRoomEntity) => room);
+        mockRoomRepo.save.mockImplementation(
+          async (room: ChatRoomEntity) => room,
+        );
 
         const result = await service.updateRoom(ownerId, {
           roomId,
@@ -948,7 +975,9 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
       expect(Array.from(desc300).length).toBe(300);
 
       mockRoomRepo.findOne.mockResolvedValue({ ...mockRoom });
-      mockRoomRepo.save.mockImplementation(async (room: ChatRoomEntity) => room);
+      mockRoomRepo.save.mockImplementation(
+        async (room: ChatRoomEntity) => room,
+      );
 
       const result = await service.updateRoom(ownerId, {
         roomId,
@@ -963,7 +992,9 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
       expect(Array.from(desc0).length).toBe(0);
 
       mockRoomRepo.findOne.mockResolvedValue({ ...mockRoom });
-      mockRoomRepo.save.mockImplementation(async (room: ChatRoomEntity) => room);
+      mockRoomRepo.save.mockImplementation(
+        async (room: ChatRoomEntity) => room,
+      );
 
       const result = await service.updateRoom(ownerId, {
         roomId,
@@ -974,7 +1005,6 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
     });
   });
 });
-
 
 // ── Property-Based Tests: Room Avatar URL Validation ─────────────────────────
 // Feature: real-time-chat, Property 7: Avatar URL Validation (Chat room)
@@ -994,10 +1024,7 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
 
     // ── Valid URLs: any absolute URL ≤ 2048 chars must be accepted ────────
 
-    fcIt.prop(
-      [fc.webUrl()],
-      { numRuns: 100 },
-    )(
+    fcIt.prop([fc.webUrl()], { numRuns: 100 })(
       'accepts any valid absolute URL ≤ 2048 characters',
       (url: string) => {
         expect(url.length).toBeLessThanOrEqual(2048);
@@ -1009,11 +1036,11 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
 
     fcIt.prop(
       [
-        fc.string({ minLength: 1, maxLength: 200 }).filter(
-          (s) =>
-            !isURL(s, { require_protocol: true }) &&
-            s.length <= 2048,
-        ),
+        fc
+          .string({ minLength: 1, maxLength: 200 })
+          .filter(
+            (s) => !isURL(s, { require_protocol: true }) && s.length <= 2048,
+          ),
       ],
       { numRuns: 100 },
     )(
@@ -1025,10 +1052,9 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
 
     // ── Strings exceeding 2048 chars must be rejected (MaxLength) ─────────
 
-    fcIt.prop(
-      [fc.webUrl(), fc.string({ minLength: 1, maxLength: 100 })],
-      { numRuns: 100 },
-    )(
+    fcIt.prop([fc.webUrl(), fc.string({ minLength: 1, maxLength: 100 })], {
+      numRuns: 100,
+    })(
       'rejects any string exceeding 2048 characters',
       (baseUrl: string, suffix: string) => {
         const padding = 'x'.repeat(2049 - baseUrl.length + suffix.length + 1);
@@ -1043,11 +1069,17 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
     // ── Example-based tests for well-known cases ──────────────────────────
 
     it('accepts https:// URLs (most common scheme)', () => {
-      expect(isURL('https://example.com/avatar.png', { require_protocol: true })).toBe(true);
+      expect(
+        isURL('https://example.com/avatar.png', { require_protocol: true }),
+      ).toBe(true);
     });
 
     it('accepts http:// URLs', () => {
-      expect(isURL('http://cdn.example.com/img/avatar.jpg', { require_protocol: true })).toBe(true);
+      expect(
+        isURL('http://cdn.example.com/img/avatar.jpg', {
+          require_protocol: true,
+        }),
+      ).toBe(true);
     });
 
     it('accepts URLs with query strings and fragments', () => {
@@ -1067,7 +1099,9 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
     });
 
     it('rejects a plain string with no protocol', () => {
-      expect(isURL('example.com/avatar.png', { require_protocol: true })).toBe(false);
+      expect(isURL('example.com/avatar.png', { require_protocol: true })).toBe(
+        false,
+      );
     });
 
     it('rejects an empty string', () => {
@@ -1075,7 +1109,9 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
     });
 
     it('rejects a relative path', () => {
-      expect(isURL('/images/avatar.png', { require_protocol: true })).toBe(false);
+      expect(isURL('/images/avatar.png', { require_protocol: true })).toBe(
+        false,
+      );
     });
 
     it('rejects a plain word with no URL structure', () => {
@@ -1083,7 +1119,9 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
     });
 
     it('rejects a string with spaces', () => {
-      expect(isURL('https://example .com/avatar', { require_protocol: true })).toBe(false);
+      expect(
+        isURL('https://example .com/avatar', { require_protocol: true }),
+      ).toBe(false);
     });
   });
 
@@ -1134,7 +1172,9 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
     };
 
     const mockFileService = {
-      storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+      storeAvatar: jest
+        .fn()
+        .mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
     };
 
     beforeEach(async () => {
@@ -1148,23 +1188,22 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
           { provide: REDIS_CLIENT, useValue: mockRedisClient },
           { provide: UserServiceClient, useValue: mockUserServiceClient },
           { provide: FileService, useValue: mockFileService },
-        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+          { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         ],
       }).compile();
 
       service = module.get<RoomsService>(RoomsService);
     });
 
-    fcIt.prop(
-      [fc.webUrl()],
-      { numRuns: 100 },
-    )(
+    fcIt.prop([fc.webUrl()], { numRuns: 100 })(
       'updateRoom succeeds for any valid absolute URL ≤ 2048 characters',
       async (avatarUrl: string) => {
         expect(avatarUrl.length).toBeLessThanOrEqual(2048);
 
         mockRoomRepo.findOne.mockResolvedValue({ ...mockRoom });
-        mockRoomRepo.save.mockImplementation(async (room: ChatRoomEntity) => room);
+        mockRoomRepo.save.mockImplementation(
+          async (room: ChatRoomEntity) => room,
+        );
 
         const result = await service.updateRoom(ownerId, {
           roomId,
@@ -1183,7 +1222,9 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
       expect(avatarUrl.length).toBe(2048);
 
       mockRoomRepo.findOne.mockResolvedValue({ ...mockRoom });
-      mockRoomRepo.save.mockImplementation(async (room: ChatRoomEntity) => room);
+      mockRoomRepo.save.mockImplementation(
+        async (room: ChatRoomEntity) => room,
+      );
 
       const result = await service.updateRoom(ownerId, {
         roomId,
@@ -1197,7 +1238,9 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
       const avatarUrl = 'https://cdn.example.com/avatars/room-logo.jpg';
 
       mockRoomRepo.findOne.mockResolvedValue({ ...mockRoom });
-      mockRoomRepo.save.mockImplementation(async (room: ChatRoomEntity) => room);
+      mockRoomRepo.save.mockImplementation(
+        async (room: ChatRoomEntity) => room,
+      );
 
       await service.updateRoom(ownerId, { roomId, avatarUrl });
 
@@ -1209,7 +1252,9 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
       const avatarUrl = 'https://EXAMPLE.COM/RoomAvatar.PNG?v=1';
 
       mockRoomRepo.findOne.mockResolvedValue({ ...mockRoom });
-      mockRoomRepo.save.mockImplementation(async (room: ChatRoomEntity) => room);
+      mockRoomRepo.save.mockImplementation(
+        async (room: ChatRoomEntity) => room,
+      );
 
       await service.updateRoom(ownerId, { roomId, avatarUrl });
 
@@ -1218,8 +1263,6 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
     });
   });
 });
-
-
 
 // ── Property-Based Tests: Account Deletion Cleans Up Memberships ─────────────
 // Feature: real-time-chat, Property 10: Account Deletion Cleans Up Memberships
@@ -1262,7 +1305,9 @@ describe('Property 10: Account Deletion Cleans Up Memberships (Ownership-Gating)
   };
 
   const mockFileService = {
-    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+    storeAvatar: jest
+      .fn()
+      .mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
   };
 
   beforeEach(async () => {
@@ -1293,10 +1338,7 @@ describe('Property 10: Account Deletion Cleans Up Memberships (Ownership-Gating)
 
   // ── Property test: user deletion removes from non-owned room memberships ──
 
-  fcIt.prop(
-    [fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid()], { numRuns: 100 })(
     'after user deletion, the user is removed from all room memberships where user is NOT an owner',
     async (userId: string) => {
       // Clear mocks before each iteration to isolate assertions
@@ -1317,10 +1359,9 @@ describe('Property 10: Account Deletion Cleans Up Memberships (Ownership-Gating)
       expect(mockQueryBuilder.from).toHaveBeenCalledWith(RoomMembershipEntity);
 
       // Verify the WHERE clause targets the user's memberships
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
-        'user_id = :userId',
-        { userId },
-      );
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('user_id = :userId', {
+        userId,
+      });
 
       // Verify the AND WHERE clause excludes rooms owned by the user
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
@@ -1332,10 +1373,7 @@ describe('Property 10: Account Deletion Cleans Up Memberships (Ownership-Gating)
 
   // ── Property test: messages remain with sender set to tombstone sentinel ─
 
-  fcIt.prop(
-    [fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid()], { numRuns: 100 })(
     'after user deletion, their messages remain with sender set to tombstone sentinel',
     async (userId: string) => {
       // Clear mocks before each iteration to isolate assertions
@@ -1369,10 +1407,7 @@ describe('Property 10: Account Deletion Cleans Up Memberships (Ownership-Gating)
 
   // ── Property test: sole-member rooms are deleted ─
 
-  fcIt.prop(
-    [fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid()], { numRuns: 100 })(
     'after user deletion, rooms where the user is the sole member (owner of empty room) are deleted (Req 14.10)',
     async (userId: string) => {
       // Clear mocks before each iteration to isolate assertions
@@ -1407,10 +1442,7 @@ describe('Property 10: Account Deletion Cleans Up Memberships (Ownership-Gating)
 
   // ── Property test: all cleanup operations happen atomically ───────────
 
-  fcIt.prop(
-    [fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid()], { numRuns: 100 })(
     'membership removal, message tombstoning, and sole-member room deletion happen in a single transaction',
     async (userId: string) => {
       // Clear mocks before each iteration to isolate assertions
@@ -1440,7 +1472,6 @@ describe('Property 10: Account Deletion Cleans Up Memberships (Ownership-Gating)
     },
   );
 });
-
 
 // ── Property-Based Tests: Role Modification Round-Trip (Grant/Revoke Admin) ──
 // Feature: real-time-chat, Property 12: Role Modification Round-Trip (Grant/Revoke Admin)
@@ -1475,7 +1506,9 @@ describe('Property 12: Role Modification Round-Trip (Grant/Revoke Admin)', () =>
 
   /** Mock FileService */
   const mockFileService = {
-    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+    storeAvatar: jest
+      .fn()
+      .mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
   };
 
   beforeEach(async () => {
@@ -1498,17 +1531,18 @@ describe('Property 12: Role Modification Round-Trip (Grant/Revoke Admin)', () =>
 
   // ── Property: For any member, grantAdmin then revokeAdmin returns role to 'member' ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'for any member, grant then revoke returns role to member',
     async (targetId: string, generatedRoomId: string) => {
       // Use a stable owner and generated target/room to test the round-trip
       const testRoomId = generatedRoomId;
 
       // Setup: caller is the room owner
-      const callerMembership = { roomId: testRoomId, userId: ownerId, role: RoomRole.OWNER };
+      const callerMembership = {
+        roomId: testRoomId,
+        userId: ownerId,
+        role: RoomRole.OWNER,
+      };
 
       // Setup: target starts as a 'member'
       const targetMembership = {
@@ -1520,8 +1554,8 @@ describe('Property 12: Role Modification Round-Trip (Grant/Revoke Admin)', () =>
 
       // Step 1: grantAdmin — target is currently 'member'
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership)   // caller lookup
-        .mockResolvedValueOnce(targetMembership);  // target lookup
+        .mockResolvedValueOnce(callerMembership) // caller lookup
+        .mockResolvedValueOnce(targetMembership); // target lookup
 
       // save returns the target with role updated to 'admin'
       mockMembershipRepo.save.mockImplementation(
@@ -1544,8 +1578,8 @@ describe('Property 12: Role Modification Round-Trip (Grant/Revoke Admin)', () =>
       };
 
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership)  // caller lookup
-        .mockResolvedValueOnce(adminMembership);  // target lookup
+        .mockResolvedValueOnce(callerMembership) // caller lookup
+        .mockResolvedValueOnce(adminMembership); // target lookup
 
       mockMembershipRepo.save.mockImplementation(
         async (membership: Record<string, unknown>) => ({ ...membership }),
@@ -1563,16 +1597,17 @@ describe('Property 12: Role Modification Round-Trip (Grant/Revoke Admin)', () =>
 
   // ── Property: For any admin, revokeAdmin then grantAdmin returns role to 'admin' ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'for any admin, revoke then grant returns role to admin',
     async (targetId: string, generatedRoomId: string) => {
       const testRoomId = generatedRoomId;
 
       // Setup: caller is the room owner
-      const callerMembership = { roomId: testRoomId, userId: ownerId, role: RoomRole.OWNER };
+      const callerMembership = {
+        roomId: testRoomId,
+        userId: ownerId,
+        role: RoomRole.OWNER,
+      };
 
       // Setup: target starts as an 'admin'
       const adminMembership = {
@@ -1584,8 +1619,8 @@ describe('Property 12: Role Modification Round-Trip (Grant/Revoke Admin)', () =>
 
       // Step 1: revokeAdmin — target is currently 'admin'
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership)  // caller lookup
-        .mockResolvedValueOnce(adminMembership);  // target lookup
+        .mockResolvedValueOnce(callerMembership) // caller lookup
+        .mockResolvedValueOnce(adminMembership); // target lookup
 
       mockMembershipRepo.save.mockImplementation(
         async (membership: Record<string, unknown>) => ({ ...membership }),
@@ -1607,8 +1642,8 @@ describe('Property 12: Role Modification Round-Trip (Grant/Revoke Admin)', () =>
       };
 
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership)   // caller lookup
-        .mockResolvedValueOnce(memberMembership);  // target lookup
+        .mockResolvedValueOnce(callerMembership) // caller lookup
+        .mockResolvedValueOnce(memberMembership); // target lookup
 
       mockMembershipRepo.save.mockImplementation(
         async (membership: Record<string, unknown>) => ({ ...membership }),
@@ -1624,7 +1659,6 @@ describe('Property 12: Role Modification Round-Trip (Grant/Revoke Admin)', () =>
     },
   );
 });
-
 
 // ── Property-Based Tests: Owner-Only Role Modification Authorization ─────────
 // Feature: real-time-chat, Property 13: Owner-Only Role Modification Authorization
@@ -1657,7 +1691,9 @@ describe('Property 13: Owner-Only Role Modification Authorization', () => {
 
   /** Mock FileService */
   const mockFileService = {
-    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+    storeAvatar: jest
+      .fn()
+      .mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
   };
 
   beforeEach(async () => {
@@ -1690,12 +1726,18 @@ describe('Property 13: Owner-Only Role Modification Authorization', () => {
     { numRuns: 100 },
   )(
     'grantAdmin rejects any non-owner caller with FORBIDDEN (Req 15.3)',
-    async (callerId: string, targetId: string, roomId: string, callerRole: RoomRole) => {
+    async (
+      callerId: string,
+      targetId: string,
+      roomId: string,
+      callerRole: RoomRole,
+    ) => {
       // Setup: caller is NOT the owner (either admin or member)
       const callerMembership = { roomId, userId: callerId, role: callerRole };
 
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(
+        callerMembership,
+      );
 
       // save should NOT be called — no role modification
       mockMembershipRepo.save.mockClear();
@@ -1723,12 +1765,18 @@ describe('Property 13: Owner-Only Role Modification Authorization', () => {
     { numRuns: 100 },
   )(
     'revokeAdmin rejects any non-owner caller with FORBIDDEN (Req 15.7)',
-    async (callerId: string, targetId: string, roomId: string, callerRole: RoomRole) => {
+    async (
+      callerId: string,
+      targetId: string,
+      roomId: string,
+      callerRole: RoomRole,
+    ) => {
       // Setup: caller is NOT the owner (either admin or member)
       const callerMembership = { roomId, userId: callerId, role: callerRole };
 
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(
+        callerMembership,
+      );
 
       // save should NOT be called — no role modification
       mockMembershipRepo.save.mockClear();
@@ -1746,15 +1794,11 @@ describe('Property 13: Owner-Only Role Modification Authorization', () => {
 
   // ── Property: Non-member callers are also rejected by grantAdmin ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'grantAdmin rejects callers who are not room members with FORBIDDEN',
     async (callerId: string, targetId: string, roomId: string) => {
       // Setup: caller has no membership at all
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(null);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(null);
 
       mockMembershipRepo.save.mockClear();
 
@@ -1770,15 +1814,11 @@ describe('Property 13: Owner-Only Role Modification Authorization', () => {
 
   // ── Property: Non-member callers are also rejected by revokeAdmin ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'revokeAdmin rejects callers who are not room members with FORBIDDEN',
     async (callerId: string, targetId: string, roomId: string) => {
       // Setup: caller has no membership at all
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(null);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(null);
 
       mockMembershipRepo.save.mockClear();
 
@@ -1804,12 +1844,18 @@ describe('Property 13: Owner-Only Role Modification Authorization', () => {
     { numRuns: 100 },
   )(
     'transferOwnership rejects any non-owner caller with FORBIDDEN (Req 16.3)',
-    async (callerId: string, targetId: string, roomId: string, callerRole: RoomRole) => {
+    async (
+      callerId: string,
+      targetId: string,
+      roomId: string,
+      callerRole: RoomRole,
+    ) => {
       // Setup: caller is NOT the owner (either admin or member)
       const callerMembership = { roomId, userId: callerId, role: callerRole };
 
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(
+        callerMembership,
+      );
 
       mockMembershipRepo.save.mockClear();
       mockDataSource.transaction.mockClear();
@@ -1827,15 +1873,11 @@ describe('Property 13: Owner-Only Role Modification Authorization', () => {
 
   // ── Property: transferOwnership rejects callers who are not room members ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'transferOwnership rejects callers who are not room members with FORBIDDEN',
     async (callerId: string, targetId: string, roomId: string) => {
       // Setup: caller has no membership at all
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(null);
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(null);
 
       mockMembershipRepo.save.mockClear();
       mockDataSource.transaction.mockClear();
@@ -1850,7 +1892,6 @@ describe('Property 13: Owner-Only Role Modification Authorization', () => {
     },
   );
 });
-
 
 // ── Property-Based Tests: Ownership Transfer State Transition ─────────────────
 // Feature: real-time-chat, Property 14: Ownership Transfer State Transition
@@ -1894,7 +1935,9 @@ describe('Property 14: Ownership Transfer State Transition', () => {
 
   /** Mock FileService */
   const mockFileService = {
-    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+    storeAvatar: jest
+      .fn()
+      .mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
   };
 
   beforeEach(async () => {
@@ -1929,15 +1972,21 @@ describe('Property 14: Ownership Transfer State Transition', () => {
   ): void {
     // Pre-transaction checks via getRepository().findOne()
     const ownerMembership = { roomId, userId: ownerId, role: RoomRole.OWNER };
-    const targetMembership = { roomId, userId: targetId, role: targetPriorRole };
+    const targetMembership = {
+      roomId,
+      userId: targetId,
+      role: targetPriorRole,
+    };
 
     (mockMembershipRepo.findOne as jest.Mock)
-      .mockResolvedValueOnce(ownerMembership)   // caller check
+      .mockResolvedValueOnce(ownerMembership) // caller check
       .mockResolvedValueOnce(targetMembership); // target check
 
     // Mock the transaction callback
     mockDataSource.transaction.mockImplementation(
-      async (cb: (manager: typeof mockTransactionManager) => Promise<unknown>) => {
+      async (
+        cb: (manager: typeof mockTransactionManager) => Promise<unknown>,
+      ) => {
         // Reset captured state for this transaction
         capturedRoleUpdates = [];
         capturedOwnerIdUpdate = null;
@@ -1945,18 +1994,29 @@ describe('Property 14: Ownership Transfer State Transition', () => {
         // Mock createQueryBuilder to capture SET operations
         const mockQueryBuilder = {
           update: jest.fn().mockReturnThis(),
-          set: jest.fn().mockImplementation(function (this: unknown, setObj: Record<string, unknown>) {
+          set: jest.fn().mockImplementation(function (
+            this: unknown,
+            setObj: Record<string, unknown>,
+          ) {
             if ('role' in setObj) {
               // We'll capture the userId from the where clause
-              (mockQueryBuilder as { _pendingSet: Record<string, unknown> })._pendingSet = setObj;
+              (
+                mockQueryBuilder as { _pendingSet: Record<string, unknown> }
+              )._pendingSet = setObj;
             }
             if ('ownerId' in setObj) {
               capturedOwnerIdUpdate = setObj['ownerId'] as string;
             }
             return mockQueryBuilder;
           }),
-          where: jest.fn().mockImplementation(function (this: unknown, _clause: string, params: Record<string, string>) {
-            const pendingSet = (mockQueryBuilder as { _pendingSet?: Record<string, unknown> })._pendingSet;
+          where: jest.fn().mockImplementation(function (
+            this: unknown,
+            _clause: string,
+            params: Record<string, string>,
+          ) {
+            const pendingSet = (
+              mockQueryBuilder as { _pendingSet?: Record<string, unknown> }
+            )._pendingSet;
             if (pendingSet && 'role' in pendingSet) {
               const userId = params['targetId'] || params['callerId'];
               if (userId) {
@@ -1965,7 +2025,9 @@ describe('Property 14: Ownership Transfer State Transition', () => {
                   role: pendingSet['role'] as RoomRole,
                 });
               }
-              (mockQueryBuilder as { _pendingSet?: Record<string, unknown> })._pendingSet = undefined;
+              (
+                mockQueryBuilder as { _pendingSet?: Record<string, unknown> }
+              )._pendingSet = undefined;
             }
             return mockQueryBuilder;
           }),
@@ -1973,7 +2035,9 @@ describe('Property 14: Ownership Transfer State Transition', () => {
           _pendingSet: undefined as Record<string, unknown> | undefined,
         };
 
-        mockTransactionManager.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+        mockTransactionManager.createQueryBuilder.mockReturnValue(
+          mockQueryBuilder,
+        );
         mockTransactionManager.findOneOrFail.mockResolvedValue({
           id: roomId,
           name: 'Test Room',
@@ -2000,21 +2064,33 @@ describe('Property 14: Ownership Transfer State Transition', () => {
     { numRuns: 100 },
   )(
     'after transferOwnership(room, M), M has role owner, old owner has role member, and chat_rooms.owner_id = M',
-    async (ownerId: string, targetId: string, roomId: string, targetPriorRole: RoomRole) => {
+    async (
+      ownerId: string,
+      targetId: string,
+      roomId: string,
+      targetPriorRole: RoomRole,
+    ) => {
       // Ensure owner and target are different (required by the service)
       fc.pre(ownerId !== targetId);
 
       setupTransferSuccess(ownerId, targetId, roomId, targetPriorRole);
 
-      const result = await service.transferOwnership(ownerId, { roomId, userId: targetId });
+      const result = await service.transferOwnership(ownerId, {
+        roomId,
+        userId: targetId,
+      });
 
       // Assertion 1: Target M's role is set to 'owner'
-      const targetRoleUpdate = capturedRoleUpdates.find(u => u.userId === targetId);
+      const targetRoleUpdate = capturedRoleUpdates.find(
+        (u) => u.userId === targetId,
+      );
       expect(targetRoleUpdate).toBeDefined();
       expect(targetRoleUpdate!.role).toBe(RoomRole.OWNER);
 
       // Assertion 2: Old owner O's role is set to 'member' (NOT 'admin')
-      const ownerRoleUpdate = capturedRoleUpdates.find(u => u.userId === ownerId);
+      const ownerRoleUpdate = capturedRoleUpdates.find(
+        (u) => u.userId === ownerId,
+      );
       expect(ownerRoleUpdate).toBeDefined();
       expect(ownerRoleUpdate!.role).toBe(RoomRole.MEMBER);
 
@@ -2028,25 +2104,29 @@ describe('Property 14: Ownership Transfer State Transition', () => {
 
   // ── Property: Previous Admin role is replaced, not stacked (M was Admin → becomes Owner) ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'when target M was previously an Admin, M role becomes owner (Admin is replaced, not stacked)',
     async (ownerId: string, targetId: string, roomId: string) => {
       fc.pre(ownerId !== targetId);
 
       setupTransferSuccess(ownerId, targetId, roomId, RoomRole.ADMIN);
 
-      const result = await service.transferOwnership(ownerId, { roomId, userId: targetId });
+      const result = await service.transferOwnership(ownerId, {
+        roomId,
+        userId: targetId,
+      });
 
       // Target's role must be 'owner' (not 'admin' + 'owner')
-      const targetRoleUpdate = capturedRoleUpdates.find(u => u.userId === targetId);
+      const targetRoleUpdate = capturedRoleUpdates.find(
+        (u) => u.userId === targetId,
+      );
       expect(targetRoleUpdate).toBeDefined();
       expect(targetRoleUpdate!.role).toBe(RoomRole.OWNER);
 
       // The old owner always becomes 'member'
-      const ownerRoleUpdate = capturedRoleUpdates.find(u => u.userId === ownerId);
+      const ownerRoleUpdate = capturedRoleUpdates.find(
+        (u) => u.userId === ownerId,
+      );
       expect(ownerRoleUpdate).toBeDefined();
       expect(ownerRoleUpdate!.role).toBe(RoomRole.MEMBER);
 
@@ -2055,7 +2135,6 @@ describe('Property 14: Ownership Transfer State Transition', () => {
     },
   );
 });
-
 
 // ── Property-Based Tests: Single Owner Invariant ──────────────────────────────
 // Feature: real-time-chat, Property 11: Single Owner Invariant
@@ -2095,7 +2174,9 @@ describe('Property 11: Single Owner Invariant', () => {
 
   /** Mock FileService */
   const mockFileService = {
-    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+    storeAvatar: jest
+      .fn()
+      .mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
   };
 
   beforeEach(async () => {
@@ -2284,7 +2365,12 @@ describe('Property 11: Single Owner Invariant', () => {
     { numRuns: 100 },
   )(
     'transferOwnership always produces exactly one owner in the resulting state (service-level)',
-    async (ownerId: string, targetId: string, roomId: string, targetRole: RoomRole) => {
+    async (
+      ownerId: string,
+      targetId: string,
+      roomId: string,
+      targetRole: RoomRole,
+    ) => {
       fc.pre(ownerId !== targetId);
 
       // Setup: owner and target membership
@@ -2292,7 +2378,7 @@ describe('Property 11: Single Owner Invariant', () => {
       const targetMembership = { roomId, userId: targetId, role: targetRole };
 
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(ownerMembership)   // caller check
+        .mockResolvedValueOnce(ownerMembership) // caller check
         .mockResolvedValueOnce(targetMembership); // target check
 
       // Track role assignments during the transaction
@@ -2302,18 +2388,31 @@ describe('Property 11: Single Owner Invariant', () => {
         async (cb: (manager: Record<string, unknown>) => Promise<unknown>) => {
           const mockQueryBuilder = {
             update: jest.fn().mockReturnThis(),
-            set: jest.fn().mockImplementation(function (this: unknown, setObj: Record<string, unknown>) {
-              (mockQueryBuilder as { _pendingSet: Record<string, unknown> })._pendingSet = setObj;
+            set: jest.fn().mockImplementation(function (
+              this: unknown,
+              setObj: Record<string, unknown>,
+            ) {
+              (
+                mockQueryBuilder as { _pendingSet: Record<string, unknown> }
+              )._pendingSet = setObj;
               return mockQueryBuilder;
             }),
-            where: jest.fn().mockImplementation(function (this: unknown, _clause: string, params: Record<string, string>) {
-              const pendingSet = (mockQueryBuilder as { _pendingSet?: Record<string, unknown> })._pendingSet;
+            where: jest.fn().mockImplementation(function (
+              this: unknown,
+              _clause: string,
+              params: Record<string, string>,
+            ) {
+              const pendingSet = (
+                mockQueryBuilder as { _pendingSet?: Record<string, unknown> }
+              )._pendingSet;
               if (pendingSet && 'role' in pendingSet) {
                 const userId = params['targetId'] || params['callerId'];
                 if (userId) {
                   roleAssignments.set(userId, pendingSet['role'] as RoomRole);
                 }
-                (mockQueryBuilder as { _pendingSet?: Record<string, unknown> })._pendingSet = undefined;
+                (
+                  mockQueryBuilder as { _pendingSet?: Record<string, unknown> }
+                )._pendingSet = undefined;
               }
               return mockQueryBuilder;
             }),
@@ -2355,28 +2454,30 @@ describe('Property 11: Single Owner Invariant', () => {
 
   // ── Service-level verification: grantAdmin does not create additional owners ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'grantAdmin never produces an additional owner — only admin role is assigned',
     async (ownerId: string, targetId: string, roomId: string) => {
       fc.pre(ownerId !== targetId);
 
       const ownerMembership = { roomId, userId: ownerId, role: RoomRole.OWNER };
-      const targetMembership = { roomId, userId: targetId, role: RoomRole.MEMBER, joinedAt: new Date() };
+      const targetMembership = {
+        roomId,
+        userId: targetId,
+        role: RoomRole.MEMBER,
+        joinedAt: new Date(),
+      };
 
       (mockMembershipRepo.findOne as jest.Mock)
         .mockResolvedValueOnce(ownerMembership)
         .mockResolvedValueOnce(targetMembership);
 
       let savedRole: RoomRole | undefined;
-      mockMembershipRepo.save = jest.fn().mockImplementation(
-        async (membership: { role: RoomRole }) => {
+      mockMembershipRepo.save = jest
+        .fn()
+        .mockImplementation(async (membership: { role: RoomRole }) => {
           savedRole = membership.role;
           return membership;
-        },
-      );
+        });
       mockDataSource.getRepository.mockReturnValue(mockMembershipRepo);
 
       await service.grantAdmin(ownerId, { roomId, userId: targetId });
@@ -2389,28 +2490,30 @@ describe('Property 11: Single Owner Invariant', () => {
 
   // ── Service-level verification: revokeAdmin does not affect the owner ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'revokeAdmin never removes or changes the owner role — target becomes member',
     async (ownerId: string, targetId: string, roomId: string) => {
       fc.pre(ownerId !== targetId);
 
       const ownerMembership = { roomId, userId: ownerId, role: RoomRole.OWNER };
-      const targetMembership = { roomId, userId: targetId, role: RoomRole.ADMIN, joinedAt: new Date() };
+      const targetMembership = {
+        roomId,
+        userId: targetId,
+        role: RoomRole.ADMIN,
+        joinedAt: new Date(),
+      };
 
       (mockMembershipRepo.findOne as jest.Mock)
         .mockResolvedValueOnce(ownerMembership)
         .mockResolvedValueOnce(targetMembership);
 
       let savedRole: RoomRole | undefined;
-      mockMembershipRepo.save = jest.fn().mockImplementation(
-        async (membership: { role: RoomRole }) => {
+      mockMembershipRepo.save = jest
+        .fn()
+        .mockImplementation(async (membership: { role: RoomRole }) => {
           savedRole = membership.role;
           return membership;
-        },
-      );
+        });
       mockDataSource.getRepository.mockReturnValue(mockMembershipRepo);
 
       await service.revokeAdmin(ownerId, { roomId, userId: targetId });
@@ -2421,7 +2524,6 @@ describe('Property 11: Single Owner Invariant', () => {
     },
   );
 });
-
 
 // ── Property-Based Tests: Remove Member Permission Matrix ─────────────────────
 // Feature: real-time-chat, Property 15: Remove Member Permission Matrix
@@ -2455,7 +2557,9 @@ describe('Property 15: Remove Member Permission Matrix', () => {
 
   /** Mock FileService */
   const mockFileService = {
-    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+    storeAvatar: jest
+      .fn()
+      .mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
   };
 
   /** Mock EventEmitter2 */
@@ -2520,24 +2624,33 @@ describe('Property 15: Remove Member Permission Matrix', () => {
 
   // ── Property: Owner can remove Admin targets (Req 17.2) ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'Owner can remove Admin targets — removeMember succeeds (Req 17.2)',
     async (callerId: string, targetId: string, roomId: string) => {
       fc.pre(callerId !== targetId);
 
-      const callerMembership = { roomId, userId: callerId, role: RoomRole.OWNER };
-      const targetMembership = { roomId, userId: targetId, role: RoomRole.ADMIN, joinedAt: new Date() };
+      const callerMembership = {
+        roomId,
+        userId: callerId,
+        role: RoomRole.OWNER,
+      };
+      const targetMembership = {
+        roomId,
+        userId: targetId,
+        role: RoomRole.ADMIN,
+        joinedAt: new Date(),
+      };
 
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(callerMembership) // caller lookup
         .mockResolvedValueOnce(targetMembership); // target lookup
 
       mockMembershipRepo.remove.mockResolvedValue(undefined);
 
-      const result = await service.removeMember(callerId, { roomId, userId: targetId });
+      const result = await service.removeMember(callerId, {
+        roomId,
+        userId: targetId,
+      });
 
       expect(result).toBe(true);
       expect(mockMembershipRepo.remove).toHaveBeenCalledWith(targetMembership);
@@ -2547,24 +2660,33 @@ describe('Property 15: Remove Member Permission Matrix', () => {
 
   // ── Property: Owner can remove Member targets (Req 17.3) ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'Owner can remove Member targets — removeMember succeeds (Req 17.3)',
     async (callerId: string, targetId: string, roomId: string) => {
       fc.pre(callerId !== targetId);
 
-      const callerMembership = { roomId, userId: callerId, role: RoomRole.OWNER };
-      const targetMembership = { roomId, userId: targetId, role: RoomRole.MEMBER, joinedAt: new Date() };
+      const callerMembership = {
+        roomId,
+        userId: callerId,
+        role: RoomRole.OWNER,
+      };
+      const targetMembership = {
+        roomId,
+        userId: targetId,
+        role: RoomRole.MEMBER,
+        joinedAt: new Date(),
+      };
 
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(callerMembership) // caller lookup
         .mockResolvedValueOnce(targetMembership); // target lookup
 
       mockMembershipRepo.remove.mockResolvedValue(undefined);
 
-      const result = await service.removeMember(callerId, { roomId, userId: targetId });
+      const result = await service.removeMember(callerId, {
+        roomId,
+        userId: targetId,
+      });
 
       expect(result).toBe(true);
       expect(mockMembershipRepo.remove).toHaveBeenCalledWith(targetMembership);
@@ -2574,24 +2696,33 @@ describe('Property 15: Remove Member Permission Matrix', () => {
 
   // ── Property: Admin can remove Member targets (Req 17.4) ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'Admin can remove Member targets — removeMember succeeds (Req 17.4)',
     async (callerId: string, targetId: string, roomId: string) => {
       fc.pre(callerId !== targetId);
 
-      const callerMembership = { roomId, userId: callerId, role: RoomRole.ADMIN };
-      const targetMembership = { roomId, userId: targetId, role: RoomRole.MEMBER, joinedAt: new Date() };
+      const callerMembership = {
+        roomId,
+        userId: callerId,
+        role: RoomRole.ADMIN,
+      };
+      const targetMembership = {
+        roomId,
+        userId: targetId,
+        role: RoomRole.MEMBER,
+        joinedAt: new Date(),
+      };
 
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(callerMembership) // caller lookup
         .mockResolvedValueOnce(targetMembership); // target lookup
 
       mockMembershipRepo.remove.mockResolvedValue(undefined);
 
-      const result = await service.removeMember(callerId, { roomId, userId: targetId });
+      const result = await service.removeMember(callerId, {
+        roomId,
+        userId: targetId,
+      });
 
       expect(result).toBe(true);
       expect(mockMembershipRepo.remove).toHaveBeenCalledWith(targetMembership);
@@ -2601,19 +2732,25 @@ describe('Property 15: Remove Member Permission Matrix', () => {
 
   // ── Property: Admin cannot remove Admin targets (Req 17.4) ──
 
-  fcIt.prop(
-    [fc.uuid(), fc.uuid(), fc.uuid()],
-    { numRuns: 100 },
-  )(
+  fcIt.prop([fc.uuid(), fc.uuid(), fc.uuid()], { numRuns: 100 })(
     'Admin cannot remove Admin targets — removeMember returns FORBIDDEN (Req 17.4)',
     async (callerId: string, targetId: string, roomId: string) => {
       fc.pre(callerId !== targetId);
 
-      const callerMembership = { roomId, userId: callerId, role: RoomRole.ADMIN };
-      const targetMembership = { roomId, userId: targetId, role: RoomRole.ADMIN, joinedAt: new Date() };
+      const callerMembership = {
+        roomId,
+        userId: callerId,
+        role: RoomRole.ADMIN,
+      };
+      const targetMembership = {
+        roomId,
+        userId: targetId,
+        role: RoomRole.ADMIN,
+        joinedAt: new Date(),
+      };
 
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(callerMembership) // caller lookup
         .mockResolvedValueOnce(targetMembership); // target lookup
 
       mockMembershipRepo.remove.mockClear();
@@ -2642,14 +2779,28 @@ describe('Property 15: Remove Member Permission Matrix', () => {
     { numRuns: 100 },
   )(
     'Member cannot remove anyone — removeMember returns FORBIDDEN regardless of target role (Req 17.5)',
-    async (callerId: string, targetId: string, roomId: string, targetRole: RoomRole) => {
+    async (
+      callerId: string,
+      targetId: string,
+      roomId: string,
+      targetRole: RoomRole,
+    ) => {
       fc.pre(callerId !== targetId);
 
-      const callerMembership = { roomId, userId: callerId, role: RoomRole.MEMBER };
-      const targetMembership = { roomId, userId: targetId, role: targetRole, joinedAt: new Date() };
+      const callerMembership = {
+        roomId,
+        userId: callerId,
+        role: RoomRole.MEMBER,
+      };
+      const targetMembership = {
+        roomId,
+        userId: targetId,
+        role: targetRole,
+        joinedAt: new Date(),
+      };
 
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(callerMembership) // caller lookup
         .mockResolvedValueOnce(targetMembership); // target lookup
 
       mockMembershipRepo.remove.mockClear();
@@ -2690,10 +2841,15 @@ describe('Property 15: Remove Member Permission Matrix', () => {
       fc.pre(callerId !== targetId);
 
       const callerMembership = { roomId, userId: callerId, role: callerRole };
-      const targetMembership = { roomId, userId: targetId, role: targetRole, joinedAt: new Date() };
+      const targetMembership = {
+        roomId,
+        userId: targetId,
+        role: targetRole,
+        joinedAt: new Date(),
+      };
 
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(callerMembership) // caller lookup
         .mockResolvedValueOnce(targetMembership); // target lookup
 
       mockMembershipRepo.remove.mockClear();
@@ -2702,9 +2858,14 @@ describe('Property 15: Remove Member Permission Matrix', () => {
       const expected = expectedOutcome(callerRole, targetRole);
 
       if (expected === 'success') {
-        const result = await service.removeMember(callerId, { roomId, userId: targetId });
+        const result = await service.removeMember(callerId, {
+          roomId,
+          userId: targetId,
+        });
         expect(result).toBe(true);
-        expect(mockMembershipRepo.remove).toHaveBeenCalledWith(targetMembership);
+        expect(mockMembershipRepo.remove).toHaveBeenCalledWith(
+          targetMembership,
+        );
       } else {
         await expect(
           service.removeMember(callerId, { roomId, userId: targetId }),
@@ -2730,14 +2891,24 @@ describe('Property 15: Remove Member Permission Matrix', () => {
     { numRuns: 100 },
   )(
     'targeting the Owner always returns FORBIDDEN regardless of caller role',
-    async (callerId: string, targetId: string, roomId: string, callerRole: RoomRole) => {
+    async (
+      callerId: string,
+      targetId: string,
+      roomId: string,
+      callerRole: RoomRole,
+    ) => {
       fc.pre(callerId !== targetId);
 
       const callerMembership = { roomId, userId: callerId, role: callerRole };
-      const targetMembership = { roomId, userId: targetId, role: RoomRole.OWNER, joinedAt: new Date() };
+      const targetMembership = {
+        roomId,
+        userId: targetId,
+        role: RoomRole.OWNER,
+        joinedAt: new Date(),
+      };
 
       (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(callerMembership) // caller lookup
         .mockResolvedValueOnce(targetMembership); // target lookup
 
       mockMembershipRepo.remove.mockClear();
@@ -2768,8 +2939,9 @@ describe('Property 15: Remove Member Permission Matrix', () => {
     async (callerId: string, roomId: string, callerRole: RoomRole) => {
       const callerMembership = { roomId, userId: callerId, role: callerRole };
 
-      (mockMembershipRepo.findOne as jest.Mock)
-        .mockResolvedValueOnce(callerMembership);  // caller lookup
+      (mockMembershipRepo.findOne as jest.Mock).mockResolvedValueOnce(
+        callerMembership,
+      ); // caller lookup
 
       mockMembershipRepo.remove.mockClear();
 

@@ -31,8 +31,7 @@ describe('MessageEntity', () => {
 
       const uniqueEntry = storage.uniques.find(
         (u) =>
-          u.target === MessageEntity &&
-          u.name === 'messages_room_seq_unique',
+          u.target === MessageEntity && u.name === 'messages_room_seq_unique',
       );
 
       expect(uniqueEntry).toBeDefined();
@@ -54,7 +53,10 @@ describe('MessageEntity', () => {
         save: jest.fn().mockRejectedValueOnce(pgUniqueViolation),
       };
 
-      const duplicate = buildMessage({ roomId: 'room-uuid-1', sequenceNumber: '1' });
+      const duplicate = buildMessage({
+        roomId: 'room-uuid-1',
+        sequenceNumber: '1',
+      });
 
       let caughtError: unknown;
       try {
@@ -73,11 +75,21 @@ describe('MessageEntity', () => {
         save: jest.fn().mockResolvedValue(undefined),
       };
 
-      const msgRoom1 = buildMessage({ roomId: 'room-uuid-1', sequenceNumber: '1' });
-      const msgRoom2 = buildMessage({ roomId: 'room-uuid-2', sequenceNumber: '1' });
+      const msgRoom1 = buildMessage({
+        roomId: 'room-uuid-1',
+        sequenceNumber: '1',
+      });
+      const msgRoom2 = buildMessage({
+        roomId: 'room-uuid-2',
+        sequenceNumber: '1',
+      });
 
-      await expect(mockRepo.save(msgRoom1 as MessageEntity)).resolves.not.toThrow();
-      await expect(mockRepo.save(msgRoom2 as MessageEntity)).resolves.not.toThrow();
+      await expect(
+        mockRepo.save(msgRoom1 as MessageEntity),
+      ).resolves.not.toThrow();
+      await expect(
+        mockRepo.save(msgRoom2 as MessageEntity),
+      ).resolves.not.toThrow();
 
       expect(mockRepo.save).toHaveBeenCalledTimes(2);
     });

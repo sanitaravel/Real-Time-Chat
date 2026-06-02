@@ -252,7 +252,9 @@ export class SubscriptionsService implements OnModuleDestroy {
       }
     }
 
-    this.logger.log(`User deleted, all subscriptions terminated: userId=${userId}`);
+    this.logger.log(
+      `User deleted, all subscriptions terminated: userId=${userId}`,
+    );
   }
 
   // AI-generated: handleMemberRemoved ceasing message delivery for removed user from specific room
@@ -289,7 +291,9 @@ export class SubscriptionsService implements OnModuleDestroy {
    * Gracefully shuts down all active subscriptions on module destroy.
    */
   async onModuleDestroy(): Promise<void> {
-    this.logger.log('Shutting down SubscriptionsService, completing all subscriptions');
+    this.logger.log(
+      'Shutting down SubscriptionsService, completing all subscriptions',
+    );
     const connectionIds = [...this.subscribers.keys()];
     for (const connectionId of connectionIds) {
       const state = this.subscribers.get(connectionId);

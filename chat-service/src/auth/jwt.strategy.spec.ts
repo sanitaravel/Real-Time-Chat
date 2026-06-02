@@ -10,7 +10,6 @@ import { DenylistService } from './denylist.service';
 import { JwtAuthGuard } from './jwt-auth/jwt-auth.guard';
 import { JwtStrategy } from './jwt.strategy';
 
-
 // Configure fast-check for all property tests in this file
 fc.configureGlobal({ numRuns: 100, verbose: true });
 
@@ -48,10 +47,7 @@ describe('JwtStrategy (Chat Service)', () => {
     };
 
     // Instantiate JwtStrategy directly to avoid NestJS DI complexity in unit tests
-    strategy = new JwtStrategy(
-      mockConfigService as never,
-      denylistService,
-    );
+    strategy = new JwtStrategy(mockConfigService as never, denylistService);
   });
 
   describe('validate()', () => {
@@ -65,7 +61,9 @@ describe('JwtStrategy (Chat Service)', () => {
 
       // Assert
       expect(result).toEqual(payload);
-      expect(denylistService.isUserDenylisted).toHaveBeenCalledWith(payload.sub);
+      expect(denylistService.isUserDenylisted).toHaveBeenCalledWith(
+        payload.sub,
+      );
     });
 
     it('rejects a JWT when the user is on the denylist (deleted user)', async () => {
@@ -77,7 +75,9 @@ describe('JwtStrategy (Chat Service)', () => {
       await expect(strategy.validate(payload)).rejects.toThrow(
         UnauthorizedException,
       );
-      expect(denylistService.isUserDenylisted).toHaveBeenCalledWith(payload.sub);
+      expect(denylistService.isUserDenylisted).toHaveBeenCalledWith(
+        payload.sub,
+      );
     });
 
     it('throws UnauthorizedException with UNAUTHENTICATED code for denylisted user', async () => {

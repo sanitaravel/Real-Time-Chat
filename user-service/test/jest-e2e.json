@@ -4,21 +4,24 @@
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
-    "^.+\\.(t|j)s$": ["ts-jest", {
-      "tsconfig": {
-        "experimentalDecorators": true,
-        "emitDecoratorMetadata": true,
-        "target": "ES2022",
-        "module": "CommonJS",
-        "moduleResolution": "node",
-        "esModuleInterop": true,
-        "allowSyntheticDefaultImports": true,
-        "strict": true,
-        "noUnusedLocals": true,
-        "noUnusedParameters": true,
-        "skipLibCheck": true
+    "^.+\\.(t|j)s$": [
+      "ts-jest",
+      {
+        "tsconfig": {
+          "experimentalDecorators": true,
+          "emitDecoratorMetadata": true,
+          "target": "ES2022",
+          "module": "CommonJS",
+          "moduleResolution": "node",
+          "esModuleInterop": true,
+          "allowSyntheticDefaultImports": true,
+          "strict": true,
+          "noUnusedLocals": true,
+          "noUnusedParameters": true,
+          "skipLibCheck": true
+        }
       }
-    }]
+    ]
   },
   "moduleNameMapper": {
     "^graphql-upload/(.*)$": "<rootDir>/mocks/graphql-upload.mock.js"

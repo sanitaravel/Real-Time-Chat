@@ -27,17 +27,10 @@ const config = {
   coverageReporters: ['text', 'lcov', 'html'],
 
   // Test file patterns
-  testMatch: [
-    '**/*.spec.ts',
-    '**/*.test.ts',
-  ],
+  testMatch: ['**/*.spec.ts', '**/*.test.ts'],
 
   // Ignore patterns
-  testPathIgnorePatterns: [
-    '/node_modules/',
-    '/dist/',
-    '/build/',
-  ],
+  testPathIgnorePatterns: ['/node_modules/', '/dist/', '/build/'],
 
   // Module name mapper for workspace packages
   moduleNameMapper: {

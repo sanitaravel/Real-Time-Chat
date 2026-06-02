@@ -9,6 +9,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
 ## Tasks
 
 - [x] 1. Initialize monorepo structure and shared configuration
+
   - Create the root `package.json` with workspaces for `user-service`, `chat-service`, `frontend`, and `shared`
   - Add root-level `tsconfig.base.json`, `.eslintrc.js`, `.prettierrc`, and `.gitignore`
   - Create `shared/` package with common TypeScript types: `BrokerMessageEvent`, `JwtPayload`, and GraphQL scalar helpers
@@ -16,6 +17,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
   - _Requirements: 10.1_
 
 - [x] 2. Implement User Service — database layer
+
   - [x] 2.1 Create TypeORM entities and migrations for `users` and `reset_tokens` tables
     - Implement `UserEntity` (id, username, email, passwordHash, bio, avatarUrl, createdAt) with the `users_username_lower_idx` unique index
     - Implement `ResetTokenEntity` (id, userId, tokenHash, expiresAt, used, createdAt) with the `reset_tokens_user_id_idx` index
@@ -26,6 +28,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 1.2_
 
 - [x] 3. Implement User Service — AuthModule (JWT issuance and validation)
+
   - [x] 3.1 Implement `AuthModule` with JWT strategy, `JwtAuthGuard`, and startup `JWT_SECRET` validation
     - Use `@nestjs/jwt` with HS256; read secret from `JWT_SECRET` env var
     - Fail startup with a descriptive log if `JWT_SECRET` is absent or empty (Req 2.4)
@@ -38,6 +41,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - For any User ID added to the denylist, every subsequent request with a matching JWT subject SHALL be rejected
 
 - [x] 4. Implement User Service — UsersModule (registration, login, profile)
+
   - [x] 4.1 Implement `register` and `login` mutations with bcrypt hashing and JWT issuance
     - Validate username (1–50 chars, alphanumeric + underscore) and password (8–72 chars)
     - Hash passwords with bcrypt; never store plaintext
@@ -64,6 +68,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - For any string, update succeeds iff it is a valid absolute URL ≤ 2048 characters
 
 - [x] 5. Implement User Service — PasswordModule (reset and change)
+
   - [x] 5.1 Implement `requestPasswordReset` mutation with rate limiting and email dispatch
     - Generate a cryptographically random Reset_Token (≥ 32 bytes); store bcrypt hash with 1-hour expiry; invalidate prior unexpired tokens
     - Return identical success response regardless of whether email is registered
@@ -85,6 +90,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 13.12, 13.13, 13.14, 13.15, 13.16, 13.17, 13.18_
 
 - [x] 6. Implement User Service — AccountDeletion and FileModule
+
   - [x] 6.1 Implement `deleteAccount` mutation
     - Verify current password; permanently delete `UserEntity`; add userId to Redis denylist (`denylist:{userId}`)
     - Publish a `user:deleted:{userId}` event on Redis so Chat_Service can react
@@ -96,9 +102,11 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 3.10, 3.12, 3.16_
 
 - [x] 7. Checkpoint — User Service
+
   - Ensure all User Service tests pass, ask the user if questions arise.
 
 - [x] 8. Implement Chat Service — database layer
+
   - [x] 8.1 Create TypeORM entities and migrations for Chat Service tables
     - Implement `ChatRoomEntity`, `RoomMembershipEntity`, `InvitationEntity`, `MessageEntity`, `RoomSequenceEntity`
     - Write migrations for all five tables including indexes (`messages_room_seq_idx`, `UNIQUE(room_id, sequence_number)`)
@@ -108,12 +116,14 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 5.5_
 
 - [x] 9. Implement Chat Service — AuthModule (JWT validation + denylist)
+
   - [x] 9.1 Implement `AuthModule` in Chat Service (validation only, no issuance)
     - Validate JWT signature using `JWT_SECRET`; reject expired or invalid tokens
     - Check Redis denylist (`denylist:{userId}`) on every request; reject deleted users
     - _Requirements: 2.5, 14.5_
 
 - [x] 10. Implement Chat Service — RoomsModule
+
   - [x] 10.1 Implement `createRoom` mutation
     - Validate room name (non-empty, ≤ 100 chars, not whitespace-only); create `ChatRoomEntity` and `RoomMembershipEntity`; create `RoomSequenceEntity` row; set `ownerId`
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
@@ -141,6 +151,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - After any user deletion, that user does not appear in any room membership; their messages remain with sender set to tombstone sentinel
 
 - [x] 11. Implement Chat Service — MessagesModule (send + history)
+
   - [x] 11.1 Implement `sendMessage` mutation with atomic sequence number assignment
     - Validate text (non-empty, not whitespace-only, ≤ 4000 chars)
     - Wrap in a PostgreSQL transaction: `SELECT seq FROM room_sequences WHERE room_id = $1 FOR UPDATE` → increment → `INSERT INTO messages`
@@ -170,6 +181,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - For any room and any `before` cursor, every returned message has sequence_number strictly less than the cursor
 
 - [x] 12. Implement Chat Service — message serializer and BrokerModule
+
   - [x] 12.1 Implement `MessageSerializer` (serialize/deserialize `BrokerMessageEvent`)
     - Serialize `MessageEntity` → `BrokerMessageEvent` JSON; deserialize back to typed object
     - _Requirements: 6.1, 6.5_
@@ -185,6 +197,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 6.1, 6.5, 6.7, 8.1, 8.4, 8.5, 14.6, 14.7_
 
 - [x] 13. Implement Chat Service — SubscriptionsModule (GraphQL subscriptions)
+
   - [x] 13.1 Implement `messageReceived` GraphQL subscription
     - Validate JWT from WebSocket `connectionParams` during handshake; reject unauthenticated connections
     - Open a single subscription per authenticated user covering all rooms the user is a member of
@@ -194,9 +207,11 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 6.2, 6.3, 6.4, 6.5, 6.6, 8.1, 8.4_
 
 - [x] 14. Checkpoint — Chat Service core
+
   - Ensure all Chat Service unit and property tests pass, ask the user if questions arise.
 
 - [x] 15. Write Chat Service integration tests
+
   - [x] 15.1 Write integration tests for `sendMessage` flow (real PostgreSQL via testcontainers)
     - Success path: member sends message, receives persisted message with correct fields
     - Authorization error path: non-member send attempt returns `FORBIDDEN`
@@ -208,6 +223,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 11.2_
 
 - [x] 16. Implement account deletion side-effects in Chat Service (REWORK — old behavior replaced by ownership gating)
+
   - [x] 16.1 Rework `user:deleted:{userId}` handler to implement new ownership-gating behavior
     - Remove the old logic that set `owner_id` to null on owned rooms
     - When handling `user:deleted:{userId}` event: remove user from all `room_memberships` records where user is NOT an owner
@@ -217,6 +233,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 14.6, 14.7, 14.8, 14.10_
 
 - [x] 17. Add `role` column and single-owner index to `room_memberships`
+
   - [x] 17.1 Add `room_role` enum type and `role` column to `RoomMembershipEntity`
     - Create a new TypeORM migration adding `room_role` enum (`'owner'`, `'admin'`, `'member'`) and `role` column with default `'member'`
     - Backfill existing memberships: set `role = 'owner'` where `user_id = chat_rooms.owner_id` for each room
@@ -228,6 +245,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 15.1, 16.7_
 
 - [x] 18. Implement `grantAdmin` and `revokeAdmin` mutations
+
   - [x] 18.1 Implement `grantAdmin` mutation in RoomsModule
     - Verify caller is authenticated and is the Room_Owner of the target room
     - Verify target user is a current Member (not Admin or Owner) of the room
@@ -257,6 +275,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 15.4, 15.5, 15.8, 15.10_
 
 - [x] 19. Implement `transferOwnership` mutation
+
   - [x] 19.1 Implement `transferOwnership` mutation with atomic transaction
     - Verify caller is authenticated and is the Room_Owner
     - Verify target is a current member of the room (any role except Owner/self)
@@ -282,6 +301,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 16.3, 16.4, 16.5_
 
 - [x] 20. Implement `removeMember` mutation
+
   - [x] 20.1 Implement `removeMember` mutation with role-based permission matrix
     - Verify caller is authenticated and is a member of the room
     - Implement the permission matrix:
@@ -304,6 +324,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 17.4, 17.5, 17.6, 17.7, 17.8_
 
 - [x] 21. Implement account deletion ownership gating
+
   - [x] 21.1 Update `deleteAccount` mutation in User Service to check room ownership
     - Before performing any destructive operations, query Chat Service (or shared DB) for rooms where user is owner AND room has other members
     - If blocking rooms exist: return `DeleteAccountResult { success: false, blockedByRoomIds: [...] }` and do NOT delete any data
@@ -322,9 +343,11 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5_
 
 - [x] 22. Checkpoint — Role management and ownership gating
+
   - Ensure all new role management, ownership transfer, remove member, and account deletion gating tests pass, ask the user if questions arise.
 
 - [x] 23. Write integration tests for role management and ownership features
+
   - [x] 23.1 Write integration tests for grantAdmin/revokeAdmin (real PostgreSQL via testcontainers)
     - Success path: owner grants admin to member, revokes admin back to member
     - Authorization error paths: non-owner attempts grant/revoke
@@ -350,6 +373,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 14.9, 14.10, 18.1, 18.2, 18.3, 18.4_
 
 - [ ] 24. Implement the React/Apollo Client Frontend
+
   - [ ] 24.1 Set up React app with Apollo Client, routing, and `AuthProvider`
     - Configure Apollo Client with HTTP and WebSocket links pointing to User Service and Chat Service
     - Implement `AuthProvider`: store JWT in `sessionStorage`; check expiry before rendering any chat view; redirect to login if absent or expired
@@ -378,18 +402,21 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 9.10, 14.11, 14.12, 18.6_
 
 - [ ] 25. Checkpoint — Frontend
+
   - Ensure the Frontend builds without errors and all component tests pass, ask the user if questions arise.
 
 - [ ] 26. Write end-to-end test
-  - [ ]* 26.1 Write E2E test: two-user real-time delivery flow
+
+  - [ ]\* 26.1 Write E2E test: two-user real-time delivery flow
     - Create two users, create a room, invite the second user, send a message as the first user, assert the second user receives the identical message via subscription within 2 seconds
     - Use `testcontainers` or a Docker Compose test profile with real PostgreSQL and Redis
     - _Requirements: 11.3_
-  - [ ]* 26.2 Write E2E test: subscription reconnection
+  - [ ]\* 26.2 Write E2E test: subscription reconnection
     - Drop the WebSocket connection, reconnect, assert messages sent during the disconnect gap are retrievable via history query and not re-delivered via subscription
     - _Requirements: 9.10_
 
 - [ ] 27. Implement Docker Compose orchestration
+
   - [ ] 27.1 Write `docker-compose.yml` with all services and health checks
     - Define services: PostgreSQL, Redis, `user-service` (2 replicas), `chat-service` (2 replicas), `frontend`
     - Add a migration init container that runs TypeORM migrations; gate backend service startup on migration success via `depends_on: condition: service_completed_successfully`
@@ -401,6 +428,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 10.2_
 
 - [ ] 28. Write README
+
   - [ ] 28.1 Write `README.md` with setup instructions, architecture description, testing guide, and trade-offs
     - Step-by-step startup instructions: prerequisites (Docker, Docker Compose), `docker-compose up`, verification at `http://localhost:3000`
     - Architecture section: roles of each service, how Redis enables multi-instance fan-out, how `SELECT … FOR UPDATE` on `room_sequences` guarantees sequence number ordering

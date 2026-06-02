@@ -54,7 +54,12 @@ export class RoomMembershipEntity {
    * The permission tier of this member within the room.
    * Defaults to 'member' for newly invited users.
    */
-  @Column({ name: 'role', type: 'enum', enum: RoomRole, default: RoomRole.MEMBER })
+  @Column({
+    name: 'role',
+    type: 'enum',
+    enum: RoomRole,
+    default: RoomRole.MEMBER,
+  })
   role!: RoomRole;
 
   /**

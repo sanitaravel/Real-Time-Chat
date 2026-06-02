@@ -215,8 +215,7 @@ describe('ResetTokenEntity — field constraints and metadata', () => {
 
     it('maps to the snake_case DB column "created_at"', () => {
       const col = storage.columns.find(
-        (c) =>
-          c.target === ResetTokenEntity && c.propertyName === 'createdAt',
+        (c) => c.target === ResetTokenEntity && c.propertyName === 'createdAt',
       );
       expect(col?.options.name).toBe('created_at');
     });

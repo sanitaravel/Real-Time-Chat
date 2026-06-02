@@ -24,7 +24,9 @@ export class TransferOwnershipInput {
   /**
    * UUID of the member to transfer ownership to.
    */
-  @Field(() => ID, { description: 'UUID of the member to transfer ownership to' })
+  @Field(() => ID, {
+    description: 'UUID of the member to transfer ownership to',
+  })
   @IsNotEmpty({ message: 'userId must not be empty' })
   @IsUUID('4', { message: 'userId must be a valid UUID v4' })
   userId!: string;

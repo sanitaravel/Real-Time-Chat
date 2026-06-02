@@ -38,7 +38,8 @@ export class RoomsResolver {
    * Requirements: 4.1, 4.2, 4.3, 4.4, 4.5
    */
   @Mutation(() => ChatRoom, {
-    description: 'Create a new chat room. The requesting user becomes the owner and first member.',
+    description:
+      'Create a new chat room. The requesting user becomes the owner and first member.',
   })
   @UseGuards(JwtAuthGuard)
   async createRoom(
@@ -85,7 +86,7 @@ export class RoomsResolver {
    */
   @Mutation(() => ChatRoom, {
     description:
-      'Update a chat room\'s description and/or avatar. Only the room owner may perform this action.',
+      "Update a chat room's description and/or avatar. Only the room owner may perform this action.",
   })
   @UseGuards(JwtAuthGuard)
   async updateRoom(

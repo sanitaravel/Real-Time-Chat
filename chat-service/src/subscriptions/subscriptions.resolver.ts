@@ -81,7 +81,9 @@ export class SubscriptionsResolver {
       complete,
     );
 
-    this.logger.log(`Subscription started: connectionId=${connectionId}, userId=${userId}`);
+    this.logger.log(
+      `Subscription started: connectionId=${connectionId}, userId=${userId}`,
+    );
 
     try {
       while (!completed) {
@@ -101,7 +103,9 @@ export class SubscriptionsResolver {
       }
     } finally {
       // Cleanup on subscription end (client disconnect or error)
-      this.logger.log(`Subscription ending: connectionId=${connectionId}, userId=${userId}`);
+      this.logger.log(
+        `Subscription ending: connectionId=${connectionId}, userId=${userId}`,
+      );
       await this.subscriptionsService.unregisterSubscriber(connectionId);
     }
   }

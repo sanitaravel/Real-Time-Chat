@@ -99,9 +99,13 @@ describe('PasswordService — confirmPasswordReset', () => {
     };
 
     mockDataSource = {
-      transaction: jest.fn().mockImplementation(async (cb: (manager: unknown) => Promise<unknown>) => {
-        return cb(transactionManagerMock);
-      }),
+      transaction: jest
+        .fn()
+        .mockImplementation(
+          async (cb: (manager: unknown) => Promise<unknown>) => {
+            return cb(transactionManagerMock);
+          },
+        ),
     };
 
     mockEmailService = {
@@ -119,7 +123,10 @@ describe('PasswordService — confirmPasswordReset', () => {
       providers: [
         PasswordService,
         { provide: getRepositoryToken(UserEntity), useValue: mockUserRepo },
-        { provide: getRepositoryToken(ResetTokenEntity), useValue: mockTokenRepo },
+        {
+          provide: getRepositoryToken(ResetTokenEntity),
+          useValue: mockTokenRepo,
+        },
         { provide: REDIS_CLIENT, useValue: mockRedis },
         { provide: EmailService, useValue: mockEmailService },
         { provide: DataSource, useValue: mockDataSource },
@@ -265,14 +272,18 @@ describe('PasswordService — confirmPasswordReset', () => {
   // ── Requirement 13.5: successful confirmation ─────────────────────────────
 
   describe('successful password reset confirmation (Req 13.5)', () => {
-    const plainToken = 'valid-plain-token-64chars-abcdef1234567890abcdef1234567890';
+    const plainToken =
+      'valid-plain-token-64chars-abcdef1234567890abcdef1234567890';
     const validPassword = 'NewPassword1!';
 
     it('returns true on successful confirmation', async () => {
       const resetToken = await makeResetToken(plainToken);
       mockTokenQueryBuilder.getMany.mockResolvedValue([resetToken]);
 
-      const result = await service.confirmPasswordReset(plainToken, validPassword);
+      const result = await service.confirmPasswordReset(
+        plainToken,
+        validPassword,
+      );
 
       expect(result).toBe(true);
     });
@@ -292,18 +303,23 @@ describe('PasswordService — confirmPasswordReset', () => {
 
       // Capture what the transaction callback does
       let capturedManager: unknown;
-      mockDataSource.transaction.mockImplementation(async (cb: (m: unknown) => Promise<unknown>) => {
-        const updateQb = makeUpdateQueryBuilder();
-        const manager = { createQueryBuilder: jest.fn().mockReturnValue(updateQb) };
-        capturedManager = manager;
-        return cb(manager);
-      });
+      mockDataSource.transaction.mockImplementation(
+        async (cb: (m: unknown) => Promise<unknown>) => {
+          const updateQb = makeUpdateQueryBuilder();
+          const manager = {
+            createQueryBuilder: jest.fn().mockReturnValue(updateQb),
+          };
+          capturedManager = manager;
+          return cb(manager);
+        },
+      );
 
       await service.confirmPasswordReset(plainToken, validPassword);
 
       // Verify the manager's queryBuilder was used (password update + token update)
       expect(
-        (capturedManager as { createQueryBuilder: jest.Mock }).createQueryBuilder,
+        (capturedManager as { createQueryBuilder: jest.Mock })
+          .createQueryBuilder,
       ).toHaveBeenCalledTimes(2);
     });
 
@@ -312,30 +328,37 @@ describe('PasswordService — confirmPasswordReset', () => {
       mockTokenQueryBuilder.getMany.mockResolvedValue([resetToken]);
 
       let persistedPasswordHash: string | undefined;
-      mockDataSource.transaction.mockImplementation(async (cb: (m: unknown) => Promise<unknown>) => {
-        const setFn = jest.fn().mockReturnThis();
-        const updateQb = {
-          update: jest.fn().mockReturnThis(),
-          set: setFn,
-          where: jest.fn().mockReturnThis(),
-          execute: jest.fn().mockResolvedValue({ affected: 1 }),
-        };
-        const manager = {
-          createQueryBuilder: jest.fn().mockReturnValue(updateQb),
-        };
-        const result = await cb(manager);
-        // The first `set` call should be the password hash
-        const firstSetCall = setFn.mock.calls[0][0] as { passwordHash?: string };
-        persistedPasswordHash = firstSetCall.passwordHash;
-        return result;
-      });
+      mockDataSource.transaction.mockImplementation(
+        async (cb: (m: unknown) => Promise<unknown>) => {
+          const setFn = jest.fn().mockReturnThis();
+          const updateQb = {
+            update: jest.fn().mockReturnThis(),
+            set: setFn,
+            where: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({ affected: 1 }),
+          };
+          const manager = {
+            createQueryBuilder: jest.fn().mockReturnValue(updateQb),
+          };
+          const result = await cb(manager);
+          // The first `set` call should be the password hash
+          const firstSetCall = setFn.mock.calls[0][0] as {
+            passwordHash?: string;
+          };
+          persistedPasswordHash = firstSetCall.passwordHash;
+          return result;
+        },
+      );
 
       await service.confirmPasswordReset(plainToken, validPassword);
 
       expect(persistedPasswordHash).toBeDefined();
       expect(persistedPasswordHash).toMatch(/^\$2b\$\d+\$/);
       expect(persistedPasswordHash).not.toBe(validPassword);
-      const isMatch = await bcrypt.compare(validPassword, persistedPasswordHash!);
+      const isMatch = await bcrypt.compare(
+        validPassword,
+        persistedPasswordHash!,
+      );
       expect(isMatch).toBe(true);
     });
 
@@ -344,20 +367,26 @@ describe('PasswordService — confirmPasswordReset', () => {
       mockTokenQueryBuilder.getMany.mockResolvedValue([resetToken]);
 
       let persistedPasswordHash: string | undefined;
-      mockDataSource.transaction.mockImplementation(async (cb: (m: unknown) => Promise<unknown>) => {
-        const setFn = jest.fn().mockReturnThis();
-        const updateQb = {
-          update: jest.fn().mockReturnThis(),
-          set: setFn,
-          where: jest.fn().mockReturnThis(),
-          execute: jest.fn().mockResolvedValue({ affected: 1 }),
-        };
-        const manager = { createQueryBuilder: jest.fn().mockReturnValue(updateQb) };
-        const result = await cb(manager);
-        const firstSetCall = setFn.mock.calls[0][0] as { passwordHash?: string };
-        persistedPasswordHash = firstSetCall.passwordHash;
-        return result;
-      });
+      mockDataSource.transaction.mockImplementation(
+        async (cb: (m: unknown) => Promise<unknown>) => {
+          const setFn = jest.fn().mockReturnThis();
+          const updateQb = {
+            update: jest.fn().mockReturnThis(),
+            set: setFn,
+            where: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({ affected: 1 }),
+          };
+          const manager = {
+            createQueryBuilder: jest.fn().mockReturnValue(updateQb),
+          };
+          const result = await cb(manager);
+          const firstSetCall = setFn.mock.calls[0][0] as {
+            passwordHash?: string;
+          };
+          persistedPasswordHash = firstSetCall.passwordHash;
+          return result;
+        },
+      );
 
       await service.confirmPasswordReset(plainToken, validPassword);
 
@@ -369,7 +398,8 @@ describe('PasswordService — confirmPasswordReset', () => {
   // ── Requirement 13.10: single-use token enforcement ───────────────────────
 
   describe('single-use token enforcement (Req 13.10)', () => {
-    const plainToken = 'valid-plain-token-64chars-abcdef1234567890abcdef1234567890';
+    const plainToken =
+      'valid-plain-token-64chars-abcdef1234567890abcdef1234567890';
     const validPassword = 'NewPassword1!';
 
     it('marks the token as used inside the transaction', async () => {
@@ -377,27 +407,34 @@ describe('PasswordService — confirmPasswordReset', () => {
       mockTokenQueryBuilder.getMany.mockResolvedValue([resetToken]);
 
       let tokenMarkedUsed = false;
-      mockDataSource.transaction.mockImplementation(async (cb: (m: unknown) => Promise<unknown>) => {
-        // We need to track two set() calls: one for password, one for used=true
-        const setCalls: unknown[] = [];
-        const setFn = jest.fn().mockImplementation((val: unknown) => {
-          setCalls.push(val);
-          return updateQb;
-        });
-        const updateQb = {
-          update: jest.fn().mockReturnThis(),
-          set: setFn,
-          where: jest.fn().mockReturnThis(),
-          execute: jest.fn().mockResolvedValue({ affected: 1 }),
-        };
-        const manager = { createQueryBuilder: jest.fn().mockReturnValue(updateQb) };
-        const result = await cb(manager);
-        // Second set() call should mark the token as used
-        tokenMarkedUsed = setCalls.some(
-          (c) => typeof c === 'object' && c !== null && (c as Record<string, unknown>)['used'] === true,
-        );
-        return result;
-      });
+      mockDataSource.transaction.mockImplementation(
+        async (cb: (m: unknown) => Promise<unknown>) => {
+          // We need to track two set() calls: one for password, one for used=true
+          const setCalls: unknown[] = [];
+          const setFn = jest.fn().mockImplementation((val: unknown) => {
+            setCalls.push(val);
+            return updateQb;
+          });
+          const updateQb = {
+            update: jest.fn().mockReturnThis(),
+            set: setFn,
+            where: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({ affected: 1 }),
+          };
+          const manager = {
+            createQueryBuilder: jest.fn().mockReturnValue(updateQb),
+          };
+          const result = await cb(manager);
+          // Second set() call should mark the token as used
+          tokenMarkedUsed = setCalls.some(
+            (c) =>
+              typeof c === 'object' &&
+              c !== null &&
+              (c as Record<string, unknown>)['used'] === true,
+          );
+          return result;
+        },
+      );
 
       await service.confirmPasswordReset(plainToken, validPassword);
 
@@ -439,9 +476,7 @@ describe('PasswordService — Property 8: Password Reset Token Single-Use', () =
    */
 
   /** Builds a PasswordService with controlled mocks for a single test iteration. */
-  async function buildServiceWithToken(
-    plainToken: string,
-  ): Promise<{
+  async function buildServiceWithToken(plainToken: string): Promise<{
     service: PasswordService;
     tokenRepo: { createQueryBuilder: jest.Mock };
     tokenQueryBuilder: {
@@ -469,9 +504,9 @@ describe('PasswordService — Property 8: Password Reset Token Single-Use', () =
       where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
       // Returns the token only if it has NOT yet been marked used
-      getMany: jest.fn().mockImplementation(async () =>
-        tokenUsed ? [] : [tokenEntity],
-      ),
+      getMany: jest
+        .fn()
+        .mockImplementation(async () => (tokenUsed ? [] : [tokenEntity])),
     };
 
     const tokenRepo = {
@@ -491,18 +526,24 @@ describe('PasswordService — Property 8: Password Reset Token Single-Use', () =
     });
 
     const dataSource = {
-      transaction: jest.fn().mockImplementation(
-        async (cb: (manager: unknown) => Promise<unknown>) => {
-          const manager = { createQueryBuilder: jest.fn().mockReturnValue(makeUpdateQb()) };
-          const result = await cb(manager);
-          // Mark token as used once the transaction commits
-          tokenUsed = true;
-          return result;
-        },
-      ),
+      transaction: jest
+        .fn()
+        .mockImplementation(
+          async (cb: (manager: unknown) => Promise<unknown>) => {
+            const manager = {
+              createQueryBuilder: jest.fn().mockReturnValue(makeUpdateQb()),
+            };
+            const result = await cb(manager);
+            // Mark token as used once the transaction commits
+            tokenUsed = true;
+            return result;
+          },
+        ),
     };
 
-    const mockEmailService = { sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined) };
+    const mockEmailService = {
+      sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+    };
     const mockRedis = {
       zremrangebyscore: jest.fn().mockResolvedValue(0),
       zcard: jest.fn().mockResolvedValue(0),
@@ -530,122 +571,121 @@ describe('PasswordService — Property 8: Password Reset Token Single-Use', () =
     };
   }
 
-  it(
-    // Feature: real-time-chat, Property 8: Password Reset Token Single-Use
-    'for any valid token + valid new password: first confirm succeeds, subsequent confirms are rejected (Req 13.5, 13.10)',
-    async () => {
-      await fc.assert(
-        fc.asyncProperty(
-          // AI-generated: generate a hex token that mirrors the real token format (32 bytes → 64 hex chars)
-          fc.hexaString({ minLength: 64, maxLength: 64 }),
-          // AI-generated: valid passwords: 8–72 characters, printable ASCII only for bcrypt safety
-          fc.string({ minLength: 8, maxLength: 72 }).filter(
-            (s) => s.length >= 8 && s.length <= 72,
-          ),
-          async (plainToken: string, newPassword: string) => {
-            const { service } = await buildServiceWithToken(plainToken);
+  it(// Feature: real-time-chat, Property 8: Password Reset Token Single-Use
+  'for any valid token + valid new password: first confirm succeeds, subsequent confirms are rejected (Req 13.5, 13.10)', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        // AI-generated: generate a hex token that mirrors the real token format (32 bytes → 64 hex chars)
+        fc.hexaString({ minLength: 64, maxLength: 64 }),
+        // AI-generated: valid passwords: 8–72 characters, printable ASCII only for bcrypt safety
+        fc
+          .string({ minLength: 8, maxLength: 72 })
+          .filter((s) => s.length >= 8 && s.length <= 72),
+        async (plainToken: string, newPassword: string) => {
+          const { service } = await buildServiceWithToken(plainToken);
 
-            // ── First confirmation: MUST succeed (Req 13.5) ──────────────────
-            const firstResult = await service.confirmPasswordReset(plainToken, newPassword);
-            expect(firstResult).toBe(true);
+          // ── First confirmation: MUST succeed (Req 13.5) ──────────────────
+          const firstResult = await service.confirmPasswordReset(
+            plainToken,
+            newPassword,
+          );
+          expect(firstResult).toBe(true);
 
-            // ── Second confirmation: MUST be rejected (Req 13.10) ────────────
-            // The token is now marked used; the same plaintext token must be rejected.
-            let secondError: GraphQLError | undefined;
+          // ── Second confirmation: MUST be rejected (Req 13.10) ────────────
+          // The token is now marked used; the same plaintext token must be rejected.
+          let secondError: GraphQLError | undefined;
+          try {
+            await service.confirmPasswordReset(plainToken, newPassword);
+          } catch (err) {
+            secondError = err as GraphQLError;
+          }
+
+          // The second call must throw an invalid-or-expired-token error
+          expect(secondError).toBeDefined();
+          expect(secondError).toBeInstanceOf(GraphQLError);
+          expect(secondError?.extensions?.['code']).toBe('BAD_USER_INPUT');
+          expect(secondError?.message).toMatch(/invalid or has expired/i);
+        },
+      ),
+      { numRuns: 100, verbose: true },
+    );
+  }, // AI-generated: bcrypt hashing in each iteration is slow — extend timeout
+  60_000);
+
+  it(// Feature: real-time-chat, Property 8: Password Reset Token Single-Use
+  'for any valid token + valid new password: third and further attempts are also rejected (Req 13.10)', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.hexaString({ minLength: 64, maxLength: 64 }),
+        fc
+          .string({ minLength: 8, maxLength: 72 })
+          .filter((s) => s.length >= 8 && s.length <= 72),
+        // AI-generated: vary the number of subsequent attempts (2–4) to confirm consistent rejection
+        fc.integer({ min: 2, max: 4 }),
+        async (
+          plainToken: string,
+          newPassword: string,
+          extraAttempts: number,
+        ) => {
+          const { service } = await buildServiceWithToken(plainToken);
+
+          // First confirmation succeeds
+          const firstResult = await service.confirmPasswordReset(
+            plainToken,
+            newPassword,
+          );
+          expect(firstResult).toBe(true);
+
+          // All subsequent attempts must be rejected
+          for (let i = 0; i < extraAttempts; i++) {
+            let error: GraphQLError | undefined;
             try {
               await service.confirmPasswordReset(plainToken, newPassword);
             } catch (err) {
-              secondError = err as GraphQLError;
+              error = err as GraphQLError;
             }
 
-            // The second call must throw an invalid-or-expired-token error
-            expect(secondError).toBeDefined();
-            expect(secondError).toBeInstanceOf(GraphQLError);
-            expect(secondError?.extensions?.['code']).toBe('BAD_USER_INPUT');
-            expect(secondError?.message).toMatch(/invalid or has expired/i);
-          },
-        ),
-        { numRuns: 100, verbose: true },
-      );
-    },
-    // AI-generated: bcrypt hashing in each iteration is slow — extend timeout
-    60_000,
-  );
+            expect(error).toBeDefined();
+            expect(error).toBeInstanceOf(GraphQLError);
+            expect(error?.extensions?.['code']).toBe('BAD_USER_INPUT');
+            expect(error?.message).toMatch(/invalid or has expired/i);
+          }
+        },
+      ),
+      { numRuns: 100, verbose: true },
+    );
+  }, 60_000);
 
-  it(
-    // Feature: real-time-chat, Property 8: Password Reset Token Single-Use
-    'for any valid token + valid new password: third and further attempts are also rejected (Req 13.10)',
-    async () => {
-      await fc.assert(
-        fc.asyncProperty(
-          fc.hexaString({ minLength: 64, maxLength: 64 }),
-          fc.string({ minLength: 8, maxLength: 72 }).filter(
-            (s) => s.length >= 8 && s.length <= 72,
-          ),
-          // AI-generated: vary the number of subsequent attempts (2–4) to confirm consistent rejection
-          fc.integer({ min: 2, max: 4 }),
-          async (plainToken: string, newPassword: string, extraAttempts: number) => {
-            const { service } = await buildServiceWithToken(plainToken);
+  it(// Feature: real-time-chat, Property 8: Password Reset Token Single-Use
+  'the second confirmation does NOT update the password (no DataSource.transaction call on repeat) (Req 13.10)', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.hexaString({ minLength: 64, maxLength: 64 }),
+        fc
+          .string({ minLength: 8, maxLength: 72 })
+          .filter((s) => s.length >= 8 && s.length <= 72),
+        async (plainToken: string, newPassword: string) => {
+          const { service, dataSource } =
+            await buildServiceWithToken(plainToken);
 
-            // First confirmation succeeds
-            const firstResult = await service.confirmPasswordReset(plainToken, newPassword);
-            expect(firstResult).toBe(true);
+          // First call commits exactly one transaction
+          await service.confirmPasswordReset(plainToken, newPassword);
+          expect(dataSource.transaction).toHaveBeenCalledTimes(1);
 
-            // All subsequent attempts must be rejected
-            for (let i = 0; i < extraAttempts; i++) {
-              let error: GraphQLError | undefined;
-              try {
-                await service.confirmPasswordReset(plainToken, newPassword);
-              } catch (err) {
-                error = err as GraphQLError;
-              }
-
-              expect(error).toBeDefined();
-              expect(error).toBeInstanceOf(GraphQLError);
-              expect(error?.extensions?.['code']).toBe('BAD_USER_INPUT');
-              expect(error?.message).toMatch(/invalid or has expired/i);
-            }
-          },
-        ),
-        { numRuns: 100, verbose: true },
-      );
-    },
-    60_000,
-  );
-
-  it(
-    // Feature: real-time-chat, Property 8: Password Reset Token Single-Use
-    'the second confirmation does NOT update the password (no DataSource.transaction call on repeat) (Req 13.10)',
-    async () => {
-      await fc.assert(
-        fc.asyncProperty(
-          fc.hexaString({ minLength: 64, maxLength: 64 }),
-          fc.string({ minLength: 8, maxLength: 72 }).filter(
-            (s) => s.length >= 8 && s.length <= 72,
-          ),
-          async (plainToken: string, newPassword: string) => {
-            const { service, dataSource } = await buildServiceWithToken(plainToken);
-
-            // First call commits exactly one transaction
+          // Second call should throw BEFORE reaching the transaction
+          try {
             await service.confirmPasswordReset(plainToken, newPassword);
-            expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+          } catch {
+            // expected
+          }
 
-            // Second call should throw BEFORE reaching the transaction
-            try {
-              await service.confirmPasswordReset(plainToken, newPassword);
-            } catch {
-              // expected
-            }
-
-            // Transaction must still have been called only once total
-            expect(dataSource.transaction).toHaveBeenCalledTimes(1);
-          },
-        ),
-        { numRuns: 100, verbose: true },
-      );
-    },
-    60_000,
-  );
+          // Transaction must still have been called only once total
+          expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+        },
+      ),
+      { numRuns: 100, verbose: true },
+    );
+  }, 60_000);
 });
 
 // ── changePassword tests (Requirements 13.12–13.18) ──────────────────────────
@@ -702,7 +742,10 @@ describe('PasswordService — changePassword', () => {
       providers: [
         PasswordService,
         { provide: getRepositoryToken(UserEntity), useValue: mockUserRepo },
-        { provide: getRepositoryToken(ResetTokenEntity), useValue: mockTokenRepo },
+        {
+          provide: getRepositoryToken(ResetTokenEntity),
+          useValue: mockTokenRepo,
+        },
         { provide: REDIS_CLIENT, useValue: mockRedis },
         { provide: EmailService, useValue: mockEmailService },
         { provide: DataSource, useValue: mockDataSource },
@@ -754,7 +797,11 @@ describe('PasswordService — changePassword', () => {
       mockUserRepo.findOne.mockResolvedValue(user);
 
       // Should NOT throw a length error — should proceed to password update
-      const result = await service.changePassword(userId, 'OldPassword1!', 'Abcdef1!');
+      const result = await service.changePassword(
+        userId,
+        'OldPassword1!',
+        'Abcdef1!',
+      );
       expect(result).toBe(true);
     });
 
@@ -764,7 +811,11 @@ describe('PasswordService — changePassword', () => {
 
       const password72 = 'A'.repeat(72);
       // The 72-char new password differs from OldPassword1!, so it should succeed
-      const result = await service.changePassword(userId, 'OldPassword1!', password72);
+      const result = await service.changePassword(
+        userId,
+        'OldPassword1!',
+        password72,
+      );
       expect(result).toBe(true);
     });
   });
@@ -870,7 +921,11 @@ describe('PasswordService — changePassword', () => {
       const user = await makeUser('CurrentPass1!');
       mockUserRepo.findOne.mockResolvedValue(user);
 
-      const result = await service.changePassword(userId, 'CurrentPass1!', 'NewPassword1!');
+      const result = await service.changePassword(
+        userId,
+        'CurrentPass1!',
+        'NewPassword1!',
+      );
 
       expect(result).toBe(true);
     });
@@ -895,7 +950,10 @@ describe('PasswordService — changePassword', () => {
       expect(savedUser.passwordHash).toMatch(/^\$2b\$\d+\$/);
       expect(savedUser.passwordHash).not.toBe('NewPassword1!');
 
-      const isMatch = await bcrypt.compare('NewPassword1!', savedUser.passwordHash);
+      const isMatch = await bcrypt.compare(
+        'NewPassword1!',
+        savedUser.passwordHash,
+      );
       expect(isMatch).toBe(true);
     });
 
@@ -921,7 +979,9 @@ describe('PasswordService — changePassword', () => {
       await service.changePassword(userId, 'CurrentPass1!', 'NewPassword1!');
 
       // The service should look up the user by the JWT-derived userId
-      expect(mockUserRepo.findOne).toHaveBeenCalledWith({ where: { id: userId } });
+      expect(mockUserRepo.findOne).toHaveBeenCalledWith({
+        where: { id: userId },
+      });
     });
   });
 
@@ -966,7 +1026,11 @@ describe('PasswordService — changePassword', () => {
       // Wrong current password provided; even if new == current, UNAUTHENTICATED wins
       let caughtError: GraphQLError | undefined;
       try {
-        await service.changePassword(userId, 'WrongCurrentPass!', 'WrongCurrentPass!');
+        await service.changePassword(
+          userId,
+          'WrongCurrentPass!',
+          'WrongCurrentPass!',
+        );
       } catch (err) {
         caughtError = err as GraphQLError;
       }

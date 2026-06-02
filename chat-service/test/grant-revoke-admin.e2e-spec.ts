@@ -70,7 +70,6 @@ class TestJwtAuthGuard implements CanActivate {
   }
 }
 
-
 /**
  * Integration tests for the grantAdmin and revokeAdmin mutations.
  *
@@ -211,7 +210,11 @@ describe('grantAdmin/revokeAdmin integration (real PostgreSQL)', () => {
         {
           provide: FileService,
           useValue: {
-            storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+            storeAvatar: jest
+              .fn()
+              .mockResolvedValue(
+                'http://localhost:3000/uploads/avatars/test.jpg',
+              ),
           },
         },
       ],

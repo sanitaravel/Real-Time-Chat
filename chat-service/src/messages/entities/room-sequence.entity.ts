@@ -1,11 +1,5 @@
 // AI-generated: RoomSequenceEntity for the room_sequences table in the Chat Service database
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm';
+import { Entity, PrimaryColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 
 import { ChatRoomEntity } from '../../rooms/entities/chat-room.entity';
 

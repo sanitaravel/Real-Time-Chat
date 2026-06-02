@@ -15,8 +15,6 @@ import { DeleteAccountResult } from './models/delete-account-result.model';
 import { UserModel } from './models/user.model';
 import { UsersService } from './users.service';
 
-
-
 /**
  * UsersResolver exposes the `register`, `login`, and `updateProfile` GraphQL mutations,
  * and the `userById` / `userByUsername` authenticated queries.
@@ -57,9 +55,7 @@ export class UsersResolver {
     description:
       'Register a new user account. Returns a JWT and the created user profile.',
   })
-  async register(
-    @Args('input') input: RegisterInput,
-  ): Promise<AuthPayload> {
+  async register(@Args('input') input: RegisterInput): Promise<AuthPayload> {
     return this.usersService.register(input);
   }
 
@@ -75,9 +71,7 @@ export class UsersResolver {
     description:
       'Authenticate with username and password. Returns a JWT and the user profile.',
   })
-  async login(
-    @Args('input') input: LoginInput,
-  ): Promise<AuthPayload> {
+  async login(@Args('input') input: LoginInput): Promise<AuthPayload> {
     return this.usersService.login(input);
   }
 
@@ -155,7 +149,9 @@ export class UsersResolver {
     description:
       'Look up a user profile by UUID. Requires a valid JWT. Returns NOT_FOUND if the user does not exist.',
   })
-  async userById(@Args('id', { type: () => String }) id: string): Promise<UserModel> {
+  async userById(
+    @Args('id', { type: () => String }) id: string,
+  ): Promise<UserModel> {
     return this.usersService.findById(id);
   }
 

@@ -1,10 +1,5 @@
 // AI-generated: BrokerService implementing Redis Pub/Sub publisher and subscriber for cross-instance fan-out
-import {
-  Injectable,
-  Inject,
-  Logger,
-  OnModuleDestroy,
-} from '@nestjs/common';
+import { Injectable, Inject, Logger, OnModuleDestroy } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   BrokerMessageEvent,
@@ -290,7 +285,9 @@ export class BrokerService implements OnModuleDestroy {
   private handleChannelMessage(channel: string, message: string): void {
     if (channel.startsWith(`${REDIS_CHAT_ROOM_CHANNEL_PREFIX}:`)) {
       this.handleRoomMessage(message);
-    } else if (channel.startsWith(`${REDIS_USER_MEMBERSHIPS_CHANNEL_PREFIX}:`)) {
+    } else if (
+      channel.startsWith(`${REDIS_USER_MEMBERSHIPS_CHANNEL_PREFIX}:`)
+    ) {
       this.handleMembershipMessage(message);
     } else if (channel.startsWith(`${REDIS_USER_DELETED_CHANNEL_PREFIX}:`)) {
       this.handleDeletionMessage(message);

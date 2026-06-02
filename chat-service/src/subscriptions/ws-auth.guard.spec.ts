@@ -49,7 +49,9 @@ describe('WsAuthGuard', () => {
 
     guard = module.get<WsAuthGuard>(WsAuthGuard);
     jwtService = module.get(JwtService) as jest.Mocked<JwtService>;
-    denylistService = module.get(DenylistService) as jest.Mocked<DenylistService>;
+    denylistService = module.get(
+      DenylistService,
+    ) as jest.Mocked<DenylistService>;
   });
 
   function createMockContext(
@@ -141,10 +143,7 @@ describe('WsAuthGuard', () => {
 
   describe('when no authentication is provided', () => {
     it('should reject when neither user nor token is in context', async () => {
-      const context = createMockContext(
-        { req: {} },
-        { userId: 'user-123' },
-      );
+      const context = createMockContext({ req: {} }, { userId: 'user-123' });
 
       await expect(guard.canActivate(context)).rejects.toThrow(GraphQLError);
     });

@@ -21,7 +21,9 @@ import { RoomMembershipEntity } from './rooms/entities/room-membership.entity';
  */
 const AppDataSource = new DataSource({
   type: 'postgres',
-  url: process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@localhost:5432/chat_service',
+  url:
+    process.env['DATABASE_URL'] ??
+    'postgresql://postgres:postgres@localhost:5432/chat_service',
   entities: [
     ChatRoomEntity,
     RoomMembershipEntity,

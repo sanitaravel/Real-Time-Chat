@@ -29,7 +29,6 @@ import { UserEntity } from './entities/user.entity';
 import { RoomOwnershipService } from './room-ownership.service';
 import { UsersService } from './users.service';
 
-
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 /** Builds a minimal UserEntity for use in mock returns. */
@@ -38,7 +37,8 @@ function makeUser(overrides: Partial<UserEntity> = {}): UserEntity {
   user.id = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
   user.username = 'alice';
   user.email = null;
-  user.passwordHash = '$2b$12$validhashXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX';
+  user.passwordHash =
+    '$2b$12$validhashXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX';
   user.bio = null;
   user.avatarUrl = null;
   user.createdAt = new Date('2024-01-01T00:00:00Z');
@@ -46,7 +46,9 @@ function makeUser(overrides: Partial<UserEntity> = {}): UserEntity {
 }
 
 /** Builds a RegisterInput with sensible defaults. */
-function makeRegisterInput(overrides: Partial<RegisterInput> = {}): RegisterInput {
+function makeRegisterInput(
+  overrides: Partial<RegisterInput> = {},
+): RegisterInput {
   const input = new RegisterInput();
   input.username = 'alice';
   input.password = 'Password1!';
@@ -106,7 +108,9 @@ describe('UsersService', () => {
     };
 
     mockFileService = {
-      storeAvatar: jest.fn().mockResolvedValue('https://example.com/avatar.png'),
+      storeAvatar: jest
+        .fn()
+        .mockResolvedValue('https://example.com/avatar.png'),
     };
 
     // AI-generated: mock Redis client with publish for deleteAccount tests
@@ -246,7 +250,9 @@ describe('UsersService', () => {
       });
 
       it('includes the username in the conflict error message', async () => {
-        mockQueryBuilder.getOne.mockResolvedValue(makeUser({ username: 'alice' }));
+        mockQueryBuilder.getOne.mockResolvedValue(
+          makeUser({ username: 'alice' }),
+        );
 
         await expect(
           service.register(makeRegisterInput({ username: 'alice' })),
@@ -273,7 +279,9 @@ describe('UsersService', () => {
 
       it('performs a case-insensitive duplicate check via LOWER()', async () => {
         // Simulate the service finding an existing user for the LOWER() query
-        mockQueryBuilder.getOne.mockResolvedValue(makeUser({ username: 'alice' }));
+        mockQueryBuilder.getOne.mockResolvedValue(
+          makeUser({ username: 'alice' }),
+        );
 
         // Attempting to register with a differently-cased variant should still conflict
         await expect(
@@ -335,7 +343,10 @@ describe('UsersService', () => {
         const createCall = mockRepo.create.mock.calls[0][0] as {
           passwordHash: string;
         };
-        const isMatch = await bcrypt.compare(minPassword, createCall.passwordHash);
+        const isMatch = await bcrypt.compare(
+          minPassword,
+          createCall.passwordHash,
+        );
         expect(isMatch).toBe(true);
       });
 
@@ -350,7 +361,10 @@ describe('UsersService', () => {
         const createCall = mockRepo.create.mock.calls[0][0] as {
           passwordHash: string;
         };
-        const isMatch = await bcrypt.compare(maxPassword, createCall.passwordHash);
+        const isMatch = await bcrypt.compare(
+          maxPassword,
+          createCall.passwordHash,
+        );
         expect(isMatch).toBe(true);
       });
     });
@@ -466,7 +480,9 @@ describe('UsersService', () => {
         user.passwordHash = hash;
         mockQueryBuilder.getOne.mockResolvedValue(user);
 
-        await service.login(makeLoginInput({ username: 'Alice', password: plainPassword }));
+        await service.login(
+          makeLoginInput({ username: 'Alice', password: plainPassword }),
+        );
 
         expect(mockQueryBuilder.where).toHaveBeenCalledWith(
           'LOWER(u.username) = LOWER(:username)',
@@ -632,7 +648,9 @@ describe('UsersService', () => {
 
         let result: unknown;
         try {
-          result = await service.findById('00000000-0000-0000-0000-000000000000');
+          result = await service.findById(
+            '00000000-0000-0000-0000-000000000000',
+          );
         } catch {
           result = undefined;
         }
@@ -701,9 +719,9 @@ describe('UsersService', () => {
       it('throws NotFoundException when no user exists with the given username', async () => {
         mockQueryBuilder.getOne.mockResolvedValue(null);
 
-        await expect(
-          service.findByUsername('nonexistent'),
-        ).rejects.toThrow(NotFoundException);
+        await expect(service.findByUsername('nonexistent')).rejects.toThrow(
+          NotFoundException,
+        );
       });
 
       it('includes the username in the not-found error message', async () => {
@@ -739,7 +757,7 @@ describe('UsersService', () => {
       /**
        * The service trusts that the DTO validators have already rejected invalid
        * bio strings. The ValidationPipe runs before the resolver calls the service.
-       * 
+       *
        * These tests verify that:
        * 1. The MaxCodepointsConstraint validator correctly counts codepoints
        * 2. The service accepts bio strings that pass validation
@@ -778,9 +796,13 @@ describe('UsersService', () => {
         if (codepointCount <= 300) {
           const user = makeUser();
           mockRepo.findOne = jest.fn().mockResolvedValue(user);
-          mockRepo.save = jest.fn().mockResolvedValue({ ...user, bio: bioWithMultiByte });
+          mockRepo.save = jest
+            .fn()
+            .mockResolvedValue({ ...user, bio: bioWithMultiByte });
 
-          const result = await service.updateProfile(user.id, { bio: bioWithMultiByte });
+          const result = await service.updateProfile(user.id, {
+            bio: bioWithMultiByte,
+          });
 
           expect(result.bio).toBe(bioWithMultiByte);
         }
@@ -802,7 +824,9 @@ describe('UsersService', () => {
         const bioWithWhitespace = '  Hello world!  \n';
         const user = makeUser();
         mockRepo.findOne = jest.fn().mockResolvedValue(user);
-        mockRepo.save = jest.fn().mockResolvedValue({ ...user, bio: bioWithWhitespace });
+        mockRepo.save = jest
+          .fn()
+          .mockResolvedValue({ ...user, bio: bioWithWhitespace });
 
         await service.updateProfile(user.id, { bio: bioWithWhitespace });
 
@@ -821,29 +845,23 @@ describe('UsersService', () => {
           // Use fullUnicodeString to include SMP characters (emoji, supplemental CJK)
           [fc.fullUnicodeString({ minLength: 0, maxLength: 300 })],
           { numRuns: 100 },
-        )(
-          'accepts any string with codepoint count ≤ 300',
-          (str: string) => {
-            const codepointCount = Array.from(str).length;
-            // The generator ensures ≤ 300 codepoints; validator must return true
-            expect(codepointCount).toBeLessThanOrEqual(300);
-            expect(validator.validate(str)).toBe(true);
-          },
-        );
+        )('accepts any string with codepoint count ≤ 300', (str: string) => {
+          const codepointCount = Array.from(str).length;
+          // The generator ensures ≤ 300 codepoints; validator must return true
+          expect(codepointCount).toBeLessThanOrEqual(300);
+          expect(validator.validate(str)).toBe(true);
+        });
 
         fcIt.prop(
           // Generate strings that are guaranteed to exceed 300 codepoints
           [fc.fullUnicodeString({ minLength: 301, maxLength: 400 })],
           { numRuns: 100 },
-        )(
-          'rejects any string with codepoint count > 300',
-          (str: string) => {
-            const codepointCount = Array.from(str).length;
-            // The generator ensures > 300 codepoints; validator must return false
-            expect(codepointCount).toBeGreaterThan(300);
-            expect(validator.validate(str)).toBe(false);
-          },
-        );
+        )('rejects any string with codepoint count > 300', (str: string) => {
+          const codepointCount = Array.from(str).length;
+          // The generator ensures > 300 codepoints; validator must return false
+          expect(codepointCount).toBeGreaterThan(300);
+          expect(validator.validate(str)).toBe(false);
+        });
 
         it('counts multi-byte characters by codepoint, not UTF-16 code units', () => {
           // '😀' is 1 codepoint but 2 UTF-16 code units
@@ -894,7 +912,9 @@ describe('UsersService', () => {
 
         fcIt.prop(
           [
-            fc.fullUnicodeString({ minLength: 1, maxLength: 299 }).filter(s => !s.includes('\u0000')),
+            fc
+              .fullUnicodeString({ minLength: 1, maxLength: 299 })
+              .filter((s) => !s.includes('\u0000')),
             fc.integer({ min: 0, max: 299 }), // insertion position
           ],
           { numRuns: 100 },
@@ -910,14 +930,15 @@ describe('UsersService', () => {
         );
 
         fcIt.prop(
-          [fc.fullUnicodeString({ minLength: 0, maxLength: 300 }).filter(s => !s.includes('\u0000'))],
+          [
+            fc
+              .fullUnicodeString({ minLength: 0, maxLength: 300 })
+              .filter((s) => !s.includes('\u0000')),
+          ],
           { numRuns: 100 },
-        )(
-          'accepts any string without null bytes',
-          (str: string) => {
-            expect(validator.validate(str)).toBe(true);
-          },
-        );
+        )('accepts any string without null bytes', (str: string) => {
+          expect(validator.validate(str)).toBe(true);
+        });
 
         it('rejects a string that is only a null byte', () => {
           expect(validator.validate('\u0000')).toBe(false);
@@ -940,7 +961,11 @@ describe('UsersService', () => {
       describe('Property 6: Text Field Length Validation (Bio) — service integration', () => {
         fcIt.prop(
           // Generate bio strings that are guaranteed valid: ≤ 300 codepoints, no null bytes
-          [fc.fullUnicodeString({ minLength: 0, maxLength: 300 }).filter(s => !s.includes('\u0000'))],
+          [
+            fc
+              .fullUnicodeString({ minLength: 0, maxLength: 300 })
+              .filter((s) => !s.includes('\u0000')),
+          ],
           { numRuns: 100 },
         )(
           'updateProfile succeeds for any valid bio (≤ 300 codepoints, no null bytes)',
@@ -1021,15 +1046,12 @@ describe('UsersService', () => {
           // fc.webUrl() generates syntactically valid absolute URLs
           [fc.webUrl()],
           { numRuns: 100 },
-        )(
-          'accepts any valid absolute URL ≤ 2048 characters',
-          (url: string) => {
-            // All fc.webUrl() outputs are absolute URLs with a protocol
-            expect(url.length).toBeLessThanOrEqual(2048);
-            // The isURL validator with require_protocol: true must accept these
-            expect(isURL(url, { require_protocol: true })).toBe(true);
-          },
-        );
+        )('accepts any valid absolute URL ≤ 2048 characters', (url: string) => {
+          // All fc.webUrl() outputs are absolute URLs with a protocol
+          expect(url.length).toBeLessThanOrEqual(2048);
+          // The isURL validator with require_protocol: true must accept these
+          expect(isURL(url, { require_protocol: true })).toBe(true);
+        });
 
         // ── Invalid URLs: non-URL strings must be rejected ────────────────────
 
@@ -1037,11 +1059,12 @@ describe('UsersService', () => {
           // Generate strings that are definitely NOT valid URLs:
           // Start with a non-protocol character so they cannot be valid absolute URLs
           [
-            fc.string({ minLength: 1, maxLength: 200 }).filter(
-              (s) =>
-                !isURL(s, { require_protocol: true }) &&
-                s.length <= 2048,
-            ),
+            fc
+              .string({ minLength: 1, maxLength: 200 })
+              .filter(
+                (s) =>
+                  !isURL(s, { require_protocol: true }) && s.length <= 2048,
+              ),
           ],
           { numRuns: 100 },
         )(
@@ -1061,7 +1084,9 @@ describe('UsersService', () => {
           'rejects any string exceeding 2048 characters',
           (baseUrl: string, suffix: string) => {
             // Construct a string > 2048 chars by padding with a long query string
-            const padding = 'x'.repeat(2049 - baseUrl.length + suffix.length + 1);
+            const padding = 'x'.repeat(
+              2049 - baseUrl.length + suffix.length + 1,
+            );
             const longUrl = baseUrl + '?' + padding + suffix;
             expect(longUrl.length).toBeGreaterThan(2048);
             // The MaxLength(2048) constraint means this must be rejected regardless of URL validity
@@ -1073,11 +1098,17 @@ describe('UsersService', () => {
         // ── Example-based tests for well-known cases ──────────────────────────
 
         it('accepts https:// URLs (most common scheme)', () => {
-          expect(isURL('https://example.com/avatar.png', { require_protocol: true })).toBe(true);
+          expect(
+            isURL('https://example.com/avatar.png', { require_protocol: true }),
+          ).toBe(true);
         });
 
         it('accepts http:// URLs', () => {
-          expect(isURL('http://cdn.example.com/img/avatar.jpg', { require_protocol: true })).toBe(true);
+          expect(
+            isURL('http://cdn.example.com/img/avatar.jpg', {
+              require_protocol: true,
+            }),
+          ).toBe(true);
         });
 
         it('accepts URLs with query strings and fragments', () => {
@@ -1098,7 +1129,9 @@ describe('UsersService', () => {
         });
 
         it('rejects a plain string with no protocol', () => {
-          expect(isURL('example.com/avatar.png', { require_protocol: true })).toBe(false);
+          expect(
+            isURL('example.com/avatar.png', { require_protocol: true }),
+          ).toBe(false);
         });
 
         it('rejects an empty string', () => {
@@ -1106,7 +1139,9 @@ describe('UsersService', () => {
         });
 
         it('rejects a relative path', () => {
-          expect(isURL('/images/avatar.png', { require_protocol: true })).toBe(false);
+          expect(isURL('/images/avatar.png', { require_protocol: true })).toBe(
+            false,
+          );
         });
 
         it('rejects a plain word with no URL structure', () => {
@@ -1114,7 +1149,9 @@ describe('UsersService', () => {
         });
 
         it('rejects a string with spaces', () => {
-          expect(isURL('https://example .com/avatar', { require_protocol: true })).toBe(false);
+          expect(
+            isURL('https://example .com/avatar', { require_protocol: true }),
+          ).toBe(false);
         });
       });
 
@@ -1207,7 +1244,10 @@ describe('UsersService', () => {
         const user = makeUser({ passwordHash: hash });
         mockRepo.findOne = jest.fn().mockResolvedValue(user);
 
-        const result = await service.deleteAccount(user.id, makeDeleteInput(plainPassword));
+        const result = await service.deleteAccount(
+          user.id,
+          makeDeleteInput(plainPassword),
+        );
 
         expect(result.success).toBe(true);
         expect(result.blockedByRoomIds).toBeUndefined();
@@ -1255,9 +1295,18 @@ describe('UsersService', () => {
         const hash = await bcrypt.hash(plainPassword, 12);
         const user = makeUser({ passwordHash: hash });
         mockRepo.findOne = jest.fn().mockResolvedValue(user);
-        mockRepo.remove = jest.fn().mockImplementation(() => { callOrder.push('remove'); return Promise.resolve(); });
-        mockAuthService.revokeUser = jest.fn().mockImplementation(() => { callOrder.push('revokeUser'); return Promise.resolve(); });
-        mockRedis.publish = jest.fn().mockImplementation(() => { callOrder.push('publish'); return Promise.resolve(1); });
+        mockRepo.remove = jest.fn().mockImplementation(() => {
+          callOrder.push('remove');
+          return Promise.resolve();
+        });
+        mockAuthService.revokeUser = jest.fn().mockImplementation(() => {
+          callOrder.push('revokeUser');
+          return Promise.resolve();
+        });
+        mockRedis.publish = jest.fn().mockImplementation(() => {
+          callOrder.push('publish');
+          return Promise.resolve(1);
+        });
 
         await service.deleteAccount(user.id, makeDeleteInput(plainPassword));
 
@@ -1285,13 +1334,18 @@ describe('UsersService', () => {
 
         let error: GraphQLError | undefined;
         try {
-          await service.deleteAccount(user.id, makeDeleteInput('WrongPassword1!'));
+          await service.deleteAccount(
+            user.id,
+            makeDeleteInput('WrongPassword1!'),
+          );
         } catch (err) {
           error = err as GraphQLError;
         }
 
         expect(error).toBeDefined();
-        expect((error!.extensions as Record<string, unknown>)['code']).toBe('UNAUTHENTICATED');
+        expect((error!.extensions as Record<string, unknown>)['code']).toBe(
+          'UNAUTHENTICATED',
+        );
       });
 
       it('does NOT call repository.remove when password is wrong (Req 14.2)', async () => {
@@ -1353,7 +1407,9 @@ describe('UsersService', () => {
         }
 
         expect(error).toBeDefined();
-        expect((error!.extensions as Record<string, unknown>)['code']).toBe('UNAUTHENTICATED');
+        expect((error!.extensions as Record<string, unknown>)['code']).toBe(
+          'UNAUTHENTICATED',
+        );
       });
 
       it('does NOT call repository.remove when user is not found', async () => {
@@ -1387,4 +1443,3 @@ describe('UsersService', () => {
     });
   });
 });
-

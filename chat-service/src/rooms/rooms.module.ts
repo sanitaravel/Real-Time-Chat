@@ -14,7 +14,6 @@ import { RoomsResolver } from './rooms.resolver';
 import { RoomsService } from './rooms.service';
 import { UserDeletionHandler } from './user-deletion.handler';
 
-
 /**
  * RoomsModule provides chat room management functionality.
  *
@@ -43,7 +42,12 @@ import { UserDeletionHandler } from './user-deletion.handler';
     AuthModule,
     FileModule,
   ],
-  providers: [RoomsService, RoomsResolver, UserDeletionHandler, UserServiceClient],
+  providers: [
+    RoomsService,
+    RoomsResolver,
+    UserDeletionHandler,
+    UserServiceClient,
+  ],
   exports: [RoomsService],
 })
 export class RoomsModule {}

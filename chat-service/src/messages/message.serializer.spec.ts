@@ -35,7 +35,9 @@ describe('Property 2: Message Serialization Round-Trip', () => {
       roomId: fc.uuid(),
       senderId: fc.uuid(),
       text: fc.string({ minLength: 1, maxLength: 4000 }),
-      sequenceNumber: fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }).map(String),
+      sequenceNumber: fc
+        .integer({ min: 1, max: Number.MAX_SAFE_INTEGER })
+        .map(String),
       createdAt: fc.date({
         min: new Date('2000-01-01T00:00:00.000Z'),
         max: new Date('2099-12-31T23:59:59.999Z'),
@@ -62,7 +64,9 @@ describe('Property 2: Message Serialization Round-Trip', () => {
       expect(deserialized.roomId).toBe(message.roomId);
       expect(deserialized.senderId).toBe(message.senderId);
       expect(deserialized.text).toBe(message.text);
-      expect(deserialized.sequenceNumber).toBe(parseInt(message.sequenceNumber, 10));
+      expect(deserialized.sequenceNumber).toBe(
+        parseInt(message.sequenceNumber, 10),
+      );
       expect(deserialized.createdAt).toBe(message.createdAt.toISOString());
     },
   );

@@ -48,7 +48,10 @@ describe('SubscriptionsService', () => {
       providers: [
         SubscriptionsService,
         { provide: BrokerService, useValue: mockBrokerService },
-        { provide: getRepositoryToken(RoomMembershipEntity), useValue: mockMembershipRepo },
+        {
+          provide: getRepositoryToken(RoomMembershipEntity),
+          useValue: mockMembershipRepo,
+        },
         { provide: getDataSourceToken(), useValue: mockDataSource },
         { provide: DataSource, useValue: mockDataSource },
         { provide: EventEmitter2, useValue: new EventEmitter2() },
@@ -57,7 +60,9 @@ describe('SubscriptionsService', () => {
 
     service = module.get<SubscriptionsService>(SubscriptionsService);
     brokerService = module.get(BrokerService) as jest.Mocked<BrokerService>;
-    membershipRepo = mockMembershipRepo as unknown as jest.Mocked<Repository<RoomMembershipEntity>>;
+    membershipRepo = mockMembershipRepo as unknown as jest.Mocked<
+      Repository<RoomMembershipEntity>
+    >;
   });
 
   describe('registerSubscriber', () => {
@@ -67,13 +72,21 @@ describe('SubscriptionsService', () => {
       const roomIds = ['room-1', 'room-2', 'room-3'];
 
       membershipRepo.find.mockResolvedValue(
-        roomIds.map((roomId) => ({ roomId, userId, joinedAt: new Date() }) as RoomMembershipEntity),
+        roomIds.map(
+          (roomId) =>
+            ({ roomId, userId, joinedAt: new Date() }) as RoomMembershipEntity,
+        ),
       );
 
       const pushMessage = jest.fn();
       const complete = jest.fn();
 
-      await service.registerSubscriber(connectionId, userId, pushMessage, complete);
+      await service.registerSubscriber(
+        connectionId,
+        userId,
+        pushMessage,
+        complete,
+      );
 
       // Should subscribe to each room channel
       expect(brokerService.subscribeToRoom).toHaveBeenCalledTimes(3);
@@ -82,8 +95,12 @@ describe('SubscriptionsService', () => {
       expect(brokerService.subscribeToRoom).toHaveBeenCalledWith('room-3');
 
       // Should subscribe to user membership and deletion channels
-      expect(brokerService.subscribeToUserMemberships).toHaveBeenCalledWith(userId);
-      expect(brokerService.subscribeToUserDeletion).toHaveBeenCalledWith(userId);
+      expect(brokerService.subscribeToUserMemberships).toHaveBeenCalledWith(
+        userId,
+      );
+      expect(brokerService.subscribeToUserDeletion).toHaveBeenCalledWith(
+        userId,
+      );
     });
 
     it('should load memberships from the database', async () => {
@@ -92,7 +109,9 @@ describe('SubscriptionsService', () => {
 
       await service.registerSubscriber('conn-2', userId, jest.fn(), jest.fn());
 
-      expect(mockDataSource.getRepository).toHaveBeenCalledWith(RoomMembershipEntity);
+      expect(mockDataSource.getRepository).toHaveBeenCalledWith(
+        RoomMembershipEntity,
+      );
       expect(membershipRepo.find).toHaveBeenCalledWith({
         where: { userId },
         select: ['roomId'],
@@ -107,10 +126,18 @@ describe('SubscriptionsService', () => {
       const roomIds = ['room-1', 'room-2'];
 
       membershipRepo.find.mockResolvedValue(
-        roomIds.map((roomId) => ({ roomId, userId, joinedAt: new Date() }) as RoomMembershipEntity),
+        roomIds.map(
+          (roomId) =>
+            ({ roomId, userId, joinedAt: new Date() }) as RoomMembershipEntity,
+        ),
       );
 
-      await service.registerSubscriber(connectionId, userId, jest.fn(), jest.fn());
+      await service.registerSubscriber(
+        connectionId,
+        userId,
+        jest.fn(),
+        jest.fn(),
+      );
 
       // Clear mocks after registration
       jest.clearAllMocks();
@@ -123,8 +150,12 @@ describe('SubscriptionsService', () => {
       expect(brokerService.unsubscribeFromRoom).toHaveBeenCalledWith('room-2');
 
       // Should unsubscribe from user-level channels
-      expect(brokerService.unsubscribeFromUserMemberships).toHaveBeenCalledWith(userId);
-      expect(brokerService.unsubscribeFromUserDeletion).toHaveBeenCalledWith(userId);
+      expect(brokerService.unsubscribeFromUserMemberships).toHaveBeenCalledWith(
+        userId,
+      );
+      expect(brokerService.unsubscribeFromUserDeletion).toHaveBeenCalledWith(
+        userId,
+      );
     });
 
     it('should not unsubscribe from user channels if other connections remain', async () => {
@@ -139,7 +170,9 @@ describe('SubscriptionsService', () => {
       await service.unregisterSubscriber('conn-1');
 
       // Should NOT unsubscribe from user-level channels (conn-2 still active)
-      expect(brokerService.unsubscribeFromUserMemberships).not.toHaveBeenCalled();
+      expect(
+        brokerService.unsubscribeFromUserMemberships,
+      ).not.toHaveBeenCalled();
       expect(brokerService.unsubscribeFromUserDeletion).not.toHaveBeenCalled();
     });
 
@@ -156,10 +189,19 @@ describe('SubscriptionsService', () => {
       const pushMessage = jest.fn();
 
       membershipRepo.find.mockResolvedValue([
-        { roomId: 'room-1', userId, joinedAt: new Date() } as RoomMembershipEntity,
+        {
+          roomId: 'room-1',
+          userId,
+          joinedAt: new Date(),
+        } as RoomMembershipEntity,
       ]);
 
-      await service.registerSubscriber(connectionId, userId, pushMessage, jest.fn());
+      await service.registerSubscriber(
+        connectionId,
+        userId,
+        pushMessage,
+        jest.fn(),
+      );
 
       const event: BrokerMessageEvent = {
         id: 'msg-1',
@@ -186,10 +228,19 @@ describe('SubscriptionsService', () => {
       const pushMessage = jest.fn();
 
       membershipRepo.find.mockResolvedValue([
-        { roomId: 'room-1', userId: 'user-1', joinedAt: new Date() } as RoomMembershipEntity,
+        {
+          roomId: 'room-1',
+          userId: 'user-1',
+          joinedAt: new Date(),
+        } as RoomMembershipEntity,
       ]);
 
-      await service.registerSubscriber('conn-1', 'user-1', pushMessage, jest.fn());
+      await service.registerSubscriber(
+        'conn-1',
+        'user-1',
+        pushMessage,
+        jest.fn(),
+      );
 
       const event: BrokerMessageEvent = {
         id: 'msg-2',
@@ -210,13 +261,21 @@ describe('SubscriptionsService', () => {
       const push2 = jest.fn();
 
       membershipRepo.find.mockResolvedValue([
-        { roomId: 'room-1', userId: 'user-1', joinedAt: new Date() } as RoomMembershipEntity,
+        {
+          roomId: 'room-1',
+          userId: 'user-1',
+          joinedAt: new Date(),
+        } as RoomMembershipEntity,
       ]);
 
       await service.registerSubscriber('conn-1', 'user-1', push1, jest.fn());
 
       membershipRepo.find.mockResolvedValue([
-        { roomId: 'room-1', userId: 'user-2', joinedAt: new Date() } as RoomMembershipEntity,
+        {
+          roomId: 'room-1',
+          userId: 'user-2',
+          joinedAt: new Date(),
+        } as RoomMembershipEntity,
       ]);
 
       await service.registerSubscriber('conn-2', 'user-2', push2, jest.fn());
@@ -243,13 +302,25 @@ describe('SubscriptionsService', () => {
       const pushMessage = jest.fn();
 
       membershipRepo.find.mockResolvedValue([
-        { roomId: 'room-1', userId, joinedAt: new Date() } as RoomMembershipEntity,
+        {
+          roomId: 'room-1',
+          userId,
+          joinedAt: new Date(),
+        } as RoomMembershipEntity,
       ]);
 
-      await service.registerSubscriber('conn-1', userId, pushMessage, jest.fn());
+      await service.registerSubscriber(
+        'conn-1',
+        userId,
+        pushMessage,
+        jest.fn(),
+      );
       jest.clearAllMocks();
 
-      const payload: BrokerMembershipChangedPayload = { userId, roomId: 'room-2' };
+      const payload: BrokerMembershipChangedPayload = {
+        userId,
+        roomId: 'room-2',
+      };
       await service.handleMembershipChanged(payload);
 
       // Should subscribe to the new room

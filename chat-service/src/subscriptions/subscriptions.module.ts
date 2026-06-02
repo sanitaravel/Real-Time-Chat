@@ -10,7 +10,6 @@ import { SubscriptionsResolver } from './subscriptions.resolver';
 import { SubscriptionsService } from './subscriptions.service';
 import { WsAuthGuard } from './ws-auth.guard';
 
-
 /**
  * SubscriptionsModule handles real-time message delivery via GraphQL subscriptions.
  *

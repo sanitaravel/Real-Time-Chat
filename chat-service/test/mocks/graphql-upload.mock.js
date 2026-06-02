@@ -8,7 +8,8 @@ const { GraphQLScalarType } = require('graphql');
 
 const GraphQLUpload = new GraphQLScalarType({
   name: 'Upload',
-  description: 'The `Upload` scalar type represents a file upload (mock for Jest).',
+  description:
+    'The `Upload` scalar type represents a file upload (mock for Jest).',
   parseValue: (value) => value,
   parseLiteral: () => null,
   serialize: (value) => value,

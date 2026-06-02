@@ -14,7 +14,6 @@ import { MessageEntity } from './entities/message.entity';
 import { RoomSequenceEntity } from './entities/room-sequence.entity';
 import { Message } from './models/message.model';
 
-
 /**
  * MessagesService handles message persistence with atomic sequence number assignment.
  *
@@ -50,7 +49,10 @@ export class MessagesService {
    *
    * Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 6.5, 6.7, 8.2
    */
-  async sendMessage(senderId: string, input: SendMessageInput): Promise<Message> {
+  async sendMessage(
+    senderId: string,
+    input: SendMessageInput,
+  ): Promise<Message> {
     const { roomId, text } = input;
 
     // Step 1: Verify sender is a member of the room (Req 5.3)
@@ -125,7 +127,10 @@ export class MessagesService {
    *
    * Requirements: 7.1, 7.2, 7.3, 7.4, 7.5
    */
-  async getMessageHistory(userId: string, args: MessageHistoryArgs): Promise<Message[]> {
+  async getMessageHistory(
+    userId: string,
+    args: MessageHistoryArgs,
+  ): Promise<Message[]> {
     const { roomId, limit, before } = args;
     const effectiveLimit = limit ?? 100;
 

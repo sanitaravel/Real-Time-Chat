@@ -9,7 +9,6 @@ import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
 
 import { PasswordService } from './password.service';
 
-
 /** Graphql execution context shape used to extract the HTTP request. */
 interface GqlContext {
   req: Request;
@@ -143,7 +142,7 @@ export class PasswordResolver {
   @UseGuards(JwtAuthGuard)
   @Mutation(() => Boolean, {
     description: [
-      'Change the authenticated user\'s password.',
+      "Change the authenticated user's password.",
       'Requires a valid JWT (Req 13.16).',
       'New password must be 8–72 characters (Req 13.15) and different from the current password (Req 13.13).',
       'Returns UNAUTHENTICATED if the current password is incorrect (Req 13.14).',

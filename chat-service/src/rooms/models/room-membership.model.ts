@@ -6,7 +6,8 @@ import { RoomRole } from '../entities/room-membership.entity';
 // Register the RoomRole enum with GraphQL so it can be used in ObjectTypes and InputTypes
 registerEnumType(RoomRole, {
   name: 'RoomRole',
-  description: 'Permission tier for a chat room membership (Owner > Admin > Member)',
+  description:
+    'Permission tier for a chat room membership (Owner > Admin > Member)',
 });
 
 /**
