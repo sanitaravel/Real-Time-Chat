@@ -127,15 +127,15 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Enforce owner-only authorization; reject both `avatarUrl` + `avatarFile`; reject no-field requests
     - Delegate file storage to `FileModule`; return error without persisting partial state on storage failure
     - _Requirements: 4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.21, 4.22_
-  - [ ]* 10.4 Write property test for room description length validation (Property 6 — Chat side)
+  - [x] 10.4 Write property test for room description length validation (Property 6 — Chat side)
     - **Property 6: Text Field Length Validation (Room Description)**
     - **Validates: Requirements 4.11, 4.12**
     - For any Unicode string, update succeeds iff codepoint count ≤ 300 (excluding null bytes)
-  - [ ]* 10.5 Write property test for room avatar URL validation (Property 7 — Chat side)
+  - [x] 10.5 Write property test for room avatar URL validation (Property 7 — Chat side)
     - **Property 7: Avatar URL Validation (Chat room)**
     - **Validates: Requirements 4.13, 4.14**
     - For any string, update succeeds iff it is a valid absolute URL ≤ 2048 characters
-  - [ ]* 10.6 Write property test for account deletion cleanup (Property 10)
+  - [x] 10.6 Write property test for account deletion cleanup (Property 10)
     - **Property 10: Account Deletion Cleans Up Memberships**
     - **Validates: Requirements 14.6, 14.8**
     - After any user deletion, that user does not appear in any room membership; their messages remain with sender set to tombstone sentinel

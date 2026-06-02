@@ -1,14 +1,15 @@
-// AI-generated: RoomsService implementing createRoom, inviteUser, and updateRoom with atomic transactions
+// AI-generated: RoomsService implementing createRoom, inviteUser, updateRoom, and handleUserDeletion with atomic transactions
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import Redis from 'ioredis';
-import { REDIS_USER_MEMBERSHIPS_CHANNEL_PREFIX } from '@real-time-chat/shared';
+import { REDIS_USER_MEMBERSHIPS_CHANNEL_PREFIX, TOMBSTONE_SENTINEL_UUID } from '@real-time-chat/shared';
 import { REDIS_CLIENT } from '../auth/redis.provider';
 import { ChatRoomEntity } from './entities/chat-room.entity';
 import { RoomMembershipEntity } from './entities/room-membership.entity';
 import { InvitationEntity } from './entities/invitation.entity';
+import { MessageEntity } from '../messages/entities/message.entity';
 import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
 import { CreateRoomInput } from './dto/create-room.input';
 import { InviteUserInput } from './dto/invite-user.input';
@@ -254,5 +255,33 @@ export class RoomsService {
     this.logger.log(`Room updated: ${savedRoom.id}`);
 
     return savedRoom;
+  }
+
+  /**
+   * Handles the side-effects of a user account deletion within the Chat Service.
+   *
+   * Performs the following cleanup atomically:
+   * 1. Remove the user from all `room_memberships` records.
+   * 2. Update all messages authored by the user: set `sender_id` to the tombstone sentinel UUID.
+   *
+   * @param userId - UUID of the deleted user.
+   *
+   * Requirements: 14.6, 14.8
+   */
+  async handleUserDeletion(userId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      // Step 1: Remove user from all room memberships (Req 14.6)
+      await manager.delete(RoomMembershipEntity, { userId });
+
+      // Step 2: Update messages sender_id to tombstone sentinel (Req 14.8)
+      await manager
+        .createQueryBuilder()
+        .update(MessageEntity)
+        .set({ senderId: TOMBSTONE_SENTINEL_UUID })
+        .where('sender_id = :userId', { userId })
+        .execute();
+    });
+
+    this.logger.log(`User deletion cleanup completed for userId: ${userId}`);
   }
 }
