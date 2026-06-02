@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { GraphQLError } from 'graphql';
 import * as fc from 'fast-check';
 import { it as fcIt } from '@fast-check/jest';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { TOMBSTONE_SENTINEL_UUID } from '@real-time-chat/shared';
 import { RoomsService } from './rooms.service';
 import { ChatRoomEntity } from './entities/chat-room.entity';
@@ -79,6 +80,7 @@ describe('RoomsService', () => {
         { provide: REDIS_CLIENT, useValue: mockRedisClient },
         { provide: UserServiceClient, useValue: mockUserServiceClient },
         { provide: FileService, useValue: mockFileService },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
       ],
     }).compile();
 
@@ -904,6 +906,7 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
           { provide: REDIS_CLIENT, useValue: mockRedisClient },
           { provide: UserServiceClient, useValue: mockUserServiceClient },
           { provide: FileService, useValue: mockFileService },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         ],
       }).compile();
 
@@ -1144,6 +1147,7 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
           { provide: REDIS_CLIENT, useValue: mockRedisClient },
           { provide: UserServiceClient, useValue: mockUserServiceClient },
           { provide: FileService, useValue: mockFileService },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         ],
       }).compile();
 
@@ -1279,6 +1283,7 @@ describe('Property 10: Account Deletion Cleans Up Memberships (Ownership-Gating)
         { provide: REDIS_CLIENT, useValue: mockRedisClient },
         { provide: UserServiceClient, useValue: mockUserServiceClient },
         { provide: FileService, useValue: mockFileService },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
       ],
     }).compile();
 
@@ -1483,6 +1488,7 @@ describe('Property 12: Role Modification Round-Trip (Grant/Revoke Admin)', () =>
         { provide: REDIS_CLIENT, useValue: mockRedisClient },
         { provide: UserServiceClient, useValue: mockUserServiceClient },
         { provide: FileService, useValue: mockFileService },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
       ],
     }).compile();
 
@@ -1664,6 +1670,7 @@ describe('Property 13: Owner-Only Role Modification Authorization', () => {
         { provide: REDIS_CLIENT, useValue: mockRedisClient },
         { provide: UserServiceClient, useValue: mockUserServiceClient },
         { provide: FileService, useValue: mockFileService },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
       ],
     }).compile();
 
@@ -1902,6 +1909,7 @@ describe('Property 14: Ownership Transfer State Transition', () => {
         { provide: REDIS_CLIENT, useValue: mockRedisClient },
         { provide: UserServiceClient, useValue: mockUserServiceClient },
         { provide: FileService, useValue: mockFileService },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
       ],
     }).compile();
 
@@ -2100,6 +2108,7 @@ describe('Property 11: Single Owner Invariant', () => {
         { provide: REDIS_CLIENT, useValue: mockRedisClient },
         { provide: UserServiceClient, useValue: mockUserServiceClient },
         { provide: FileService, useValue: mockFileService },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
       ],
     }).compile();
 

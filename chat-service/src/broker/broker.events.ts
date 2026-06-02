@@ -14,6 +14,12 @@ export const BROKER_MESSAGE_RECEIVED = 'broker.message.received' as const;
 export const BROKER_MEMBERSHIP_CHANGED = 'broker.membership.changed' as const;
 
 /**
+ * Event name emitted when a member is removed from a room.
+ * Listeners receive a {@link BrokerMemberRemovedPayload}.
+ */
+export const BROKER_MEMBER_REMOVED = 'broker.member.removed' as const;
+
+/**
  * Event name emitted when a user's account is deleted.
  * Listeners receive a {@link BrokerUserDeletedPayload}.
  */
@@ -36,6 +42,17 @@ export interface BrokerMembershipChangedPayload {
   /** UUID of the user whose membership changed. */
   readonly userId: string;
   /** UUID of the room the user was added to. */
+  readonly roomId: string;
+}
+
+/**
+ * Payload for the {@link BROKER_MEMBER_REMOVED} event.
+ * Indicates that a user has been removed from a room.
+ */
+export interface BrokerMemberRemovedPayload {
+  /** UUID of the removed user. */
+  readonly userId: string;
+  /** UUID of the room the user was removed from. */
   readonly roomId: string;
 }
 

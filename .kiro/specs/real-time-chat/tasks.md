@@ -281,8 +281,8 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Test: transfer to admin correctly replaces admin role with owner
     - _Requirements: 16.3, 16.4, 16.5_
 
-- [ ] 20. Implement `removeMember` mutation
-  - [ ] 20.1 Implement `removeMember` mutation with role-based permission matrix
+- [x] 20. Implement `removeMember` mutation
+  - [x] 20.1 Implement `removeMember` mutation with role-based permission matrix
     - Verify caller is authenticated and is a member of the room
     - Implement the permission matrix:
       - Owner can remove any non-owner member (Admin or Member)

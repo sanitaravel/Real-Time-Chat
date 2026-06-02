@@ -9,9 +9,11 @@ import {
   BROKER_MESSAGE_RECEIVED,
   BROKER_MEMBERSHIP_CHANGED,
   BROKER_USER_DELETED,
+  BROKER_MEMBER_REMOVED,
   BrokerMessageReceivedPayload,
   BrokerMembershipChangedPayload,
   BrokerUserDeletedPayload,
+  BrokerMemberRemovedPayload,
 } from '../broker/broker.events';
 import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
 import { Message } from '../messages/models/message.model';
@@ -250,6 +252,36 @@ export class SubscriptionsService implements OnModuleDestroy {
     }
 
     this.logger.log(`User deleted, all subscriptions terminated: userId=${userId}`);
+  }
+
+  // AI-generated: handleMemberRemoved ceasing message delivery for removed user from specific room
+  /**
+   * Handles member removal events. Stops delivering messages from the specified
+   * room to the removed user's active subscription connections.
+   *
+   * Requirements: 17.10
+   */
+  @OnEvent(BROKER_MEMBER_REMOVED)
+  handleMemberRemoved(payload: BrokerMemberRemovedPayload): void {
+    const { userId, roomId } = payload;
+
+    const userConns = this.userConnections.get(userId);
+    if (!userConns || userConns.size === 0) {
+      return;
+    }
+
+    // Remove the room from all active connections for this user
+    for (const connectionId of userConns) {
+      const state = this.subscribers.get(connectionId);
+      if (state && state.roomIds.has(roomId)) {
+        state.roomIds.delete(roomId);
+        this.removeRoomSubscription(connectionId, roomId);
+      }
+    }
+
+    this.logger.log(
+      `Member removed from room, subscription updated: userId=${userId}, roomId=${roomId}`,
+    );
   }
 
   /**

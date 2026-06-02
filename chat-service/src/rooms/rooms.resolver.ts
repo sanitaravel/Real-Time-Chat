@@ -14,6 +14,7 @@ import { UpdateRoomInput } from './dto/update-room.input';
 import { GrantAdminInput } from './dto/grant-admin.input';
 import { RevokeAdminInput } from './dto/revoke-admin.input';
 import { TransferOwnershipInput } from './dto/transfer-ownership.input';
+import { RemoveMemberInput } from './dto/remove-member.input';
 
 /**
  * RoomsResolver exposes GraphQL mutations for chat room management.
@@ -160,5 +161,30 @@ export class RoomsResolver {
     @Args('input') input: TransferOwnershipInput,
   ): Promise<ChatRoom> {
     return this.roomsService.transferOwnership(user.sub, input);
+  }
+
+  /**
+   * Removes a member from a chat room using the role-based permission matrix.
+   *
+   * - Owner can remove any non-owner member (Admin or Member).
+   * - Admin can remove Members only (not other Admins or Owner).
+   * - Member cannot remove anyone.
+   *
+   * @param user  - The authenticated user extracted from the JWT.
+   * @param input - Validated input containing roomId and userId (target).
+   * @returns `true` on successful removal.
+   *
+   * Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.10
+   */
+  @Mutation(() => Boolean, {
+    description:
+      'Remove a member from a chat room. Owner can remove admins/members; admin can remove members only.',
+  })
+  @UseGuards(JwtAuthGuard)
+  async removeMember(
+    @CurrentUser() user: JwtPayload,
+    @Args('input') input: RemoveMemberInput,
+  ): Promise<boolean> {
+    return this.roomsService.removeMember(user.sub, input);
   }
 }

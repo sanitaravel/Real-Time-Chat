@@ -11,15 +11,18 @@ import { RoomMembershipEntity } from './entities/room-membership.entity';
 import { InvitationEntity } from './entities/invitation.entity';
 import { MessageEntity } from '../messages/entities/message.entity';
 import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CreateRoomInput } from './dto/create-room.input';
 import { InviteUserInput } from './dto/invite-user.input';
 import { UpdateRoomInput } from './dto/update-room.input';
 import { GrantAdminInput } from './dto/grant-admin.input';
 import { RevokeAdminInput } from './dto/revoke-admin.input';
 import { TransferOwnershipInput } from './dto/transfer-ownership.input';
+import { RemoveMemberInput } from './dto/remove-member.input';
 import { RoomRole } from './entities/room-membership.entity';
 import { UserServiceClient } from '../users/user-service.client';
 import { FileService } from '../file/file.service';
+import { BROKER_MEMBER_REMOVED, BrokerMemberRemovedPayload } from '../broker/broker.events';
 
 /**
  * RoomsService handles business logic for chat room management.
@@ -38,6 +41,7 @@ export class RoomsService {
     private readonly redisClient: Redis,
     private readonly userServiceClient: UserServiceClient,
     private readonly fileService: FileService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   /**
@@ -387,6 +391,110 @@ export class RoomsService {
 
     this.logger.log(`User ${targetId} demoted to member in room ${roomId}`);
     return updatedMembership;
+  }
+
+  // AI-generated: removeMember mutation with role-based permission matrix
+  /**
+   * Removes a member from a chat room according to the permission matrix.
+   *
+   * Permission matrix:
+   * - Owner can remove any non-owner member (Admin or Member).
+   * - Admin can remove Members only (not other Admins or Owner).
+   * - Member cannot remove anyone.
+   *
+   * Business rules (enforced in order):
+   * 1. Caller must be a member of the room (FORBIDDEN if not — Req 17.1).
+   * 2. Self-removal is not allowed (BAD_USER_INPUT — Req 17.6).
+   * 3. Target must be a member of the room (NOT_FOUND if not — Req 17.7).
+   * 4. Target must not be the Owner (FORBIDDEN — Req 17.8).
+   * 5. Apply permission matrix based on caller's role (FORBIDDEN if insufficient privilege — Req 17.2–17.5).
+   * 6. Delete the target's RoomMembershipEntity row.
+   * 7. Emit BROKER_MEMBER_REMOVED event to cease delivering messages from the room
+   *    to any active subscription of the removed user (Req 17.10).
+   *
+   * @param callerId - UUID of the authenticated user performing the removal.
+   * @param input    - Validated input containing roomId and userId (target).
+   * @returns `true` on successful removal.
+   *
+   * Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.10
+   */
+  async removeMember(
+    callerId: string,
+    input: RemoveMemberInput,
+  ): Promise<boolean> {
+    const { roomId, userId: targetId } = input;
+    const membershipRepo = this.dataSource.getRepository(RoomMembershipEntity);
+
+    // Step 1: Verify caller is a member of the room (Req 17.1)
+    const callerMembership = await membershipRepo.findOne({
+      where: { roomId, userId: callerId },
+    });
+
+    if (!callerMembership) {
+      throw new GraphQLError('You are not a member of this room', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    // Step 2: Reject self-removal (Req 17.6)
+    if (targetId === callerId) {
+      throw new GraphQLError('Cannot remove yourself from the room', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    }
+
+    // Step 3: Find target's membership (Req 17.7)
+    const targetMembership = await membershipRepo.findOne({
+      where: { roomId, userId: targetId },
+    });
+
+    if (!targetMembership) {
+      throw new GraphQLError('Target user is not a member of this room', {
+        extensions: { code: 'NOT_FOUND' },
+      });
+    }
+
+    // Step 4: Target must not be the Owner (Req 17.8)
+    if (targetMembership.role === RoomRole.OWNER) {
+      throw new GraphQLError('The room owner cannot be removed', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    // Step 5: Apply permission matrix (Req 17.2, 17.3, 17.4, 17.5)
+    const callerRole = callerMembership.role;
+
+    if (callerRole === RoomRole.MEMBER) {
+      // Members cannot remove anyone (Req 17.5)
+      throw new GraphQLError('Members cannot remove other members', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    if (callerRole === RoomRole.ADMIN) {
+      // Admins can only remove Members, not other Admins (Req 17.4)
+      if (targetMembership.role === RoomRole.ADMIN) {
+        throw new GraphQLError('Admins cannot remove other admins', {
+          extensions: { code: 'FORBIDDEN' },
+        });
+      }
+    }
+
+    // Owner can remove any non-owner member (Admin or Member) — Req 17.2, 17.3
+    // Admin can remove Members — reaching here means caller is Owner or Admin with valid target
+
+    // Step 6: Delete the target's membership (Req 17.9)
+    await membershipRepo.remove(targetMembership);
+
+    this.logger.log(
+      `Member removed from room ${roomId}: ${targetId} (by ${callerId})`,
+    );
+
+    // Step 7: Emit event to cease delivering messages to the removed user (Req 17.10)
+    const payload: BrokerMemberRemovedPayload = { userId: targetId, roomId };
+    this.eventEmitter.emit(BROKER_MEMBER_REMOVED, payload);
+
+    return true;
   }
 
   // AI-generated: transferOwnership mutation with atomic transaction and FOR UPDATE locking
