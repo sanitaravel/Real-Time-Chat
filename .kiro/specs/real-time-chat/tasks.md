@@ -173,7 +173,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
   - [x] 12.1 Implement `MessageSerializer` (serialize/deserialize `BrokerMessageEvent`)
     - Serialize `MessageEntity` → `BrokerMessageEvent` JSON; deserialize back to typed object
     - _Requirements: 6.1, 6.5_
-  - [ ]* 12.2 Write property test for message serialization round-trip (Property 2)
+  - [x] 12.2 Write property test for message serialization round-trip (Property 2)
     - **Property 2: Message Serialization Round-Trip**
     - **Validates: Requirements 11.4**
     - For any valid Message object, serialize then deserialize produces an object with identical id, sequenceNumber, senderId, text, and createdAt fields
