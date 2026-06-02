@@ -1670,8 +1670,60 @@ describe('Property 13: Owner-Only Role Modification Authorization', () => {
   );
 
   // ── Property: transferOwnership rejects non-owner callers (Req 16.3) ──
-  // Note: transferOwnership is not yet implemented (Task 19.1).
-  // This test will be enabled once the method is available.
 
-  it.todo('transferOwnership rejects any non-owner caller with FORBIDDEN (Req 16.3) — pending implementation of Task 19.1');
+  fcIt.prop(
+    [
+      fc.uuid(),
+      fc.uuid(),
+      fc.uuid(),
+      fc.constantFrom(RoomRole.ADMIN, RoomRole.MEMBER),
+    ],
+    { numRuns: 100 },
+  )(
+    'transferOwnership rejects any non-owner caller with FORBIDDEN (Req 16.3)',
+    async (callerId: string, targetId: string, roomId: string, callerRole: RoomRole) => {
+      // Setup: caller is NOT the owner (either admin or member)
+      const callerMembership = { roomId, userId: callerId, role: callerRole };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership);
+
+      mockMembershipRepo.save.mockClear();
+      mockDataSource.transaction.mockClear();
+
+      await expect(
+        service.transferOwnership(callerId, { roomId, userId: targetId }),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+
+      // Verify no transaction was started — rejection happens before the transaction
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    },
+  );
+
+  // ── Property: transferOwnership rejects callers who are not room members ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'transferOwnership rejects callers who are not room members with FORBIDDEN',
+    async (callerId: string, targetId: string, roomId: string) => {
+      // Setup: caller has no membership at all
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(null);
+
+      mockMembershipRepo.save.mockClear();
+      mockDataSource.transaction.mockClear();
+
+      await expect(
+        service.transferOwnership(callerId, { roomId, userId: targetId }),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    },
+  );
 });

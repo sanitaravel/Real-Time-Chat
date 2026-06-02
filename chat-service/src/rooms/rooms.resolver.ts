@@ -13,6 +13,7 @@ import { InviteUserInput } from './dto/invite-user.input';
 import { UpdateRoomInput } from './dto/update-room.input';
 import { GrantAdminInput } from './dto/grant-admin.input';
 import { RevokeAdminInput } from './dto/revoke-admin.input';
+import { TransferOwnershipInput } from './dto/transfer-ownership.input';
 
 /**
  * RoomsResolver exposes GraphQL mutations for chat room management.
@@ -135,5 +136,29 @@ export class RoomsResolver {
     @Args('input') input: RevokeAdminInput,
   ): Promise<RoomMembership> {
     return this.roomsService.revokeAdmin(user.sub, input);
+  }
+
+  /**
+   * Transfers room ownership to another member atomically.
+   *
+   * Only the current Room_Owner may call this mutation. The old owner becomes
+   * a regular member (not admin). Returns the updated ChatRoom.
+   *
+   * @param user  - The authenticated user extracted from the JWT (must be the room owner).
+   * @param input - Validated input containing roomId and userId (target member).
+   * @returns The updated `ChatRoom` with the new ownerId.
+   *
+   * Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7
+   */
+  @Mutation(() => ChatRoom, {
+    description:
+      'Transfer room ownership to another member. Only the room owner may perform this action.',
+  })
+  @UseGuards(JwtAuthGuard)
+  async transferOwnership(
+    @CurrentUser() user: JwtPayload,
+    @Args('input') input: TransferOwnershipInput,
+  ): Promise<ChatRoom> {
+    return this.roomsService.transferOwnership(user.sub, input);
   }
 }

@@ -256,8 +256,8 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Test: revokeAdmin targeting non-member returns NOT_FOUND
     - _Requirements: 15.4, 15.5, 15.8, 15.10_
 
-- [ ] 19. Implement `transferOwnership` mutation
-  - [ ] 19.1 Implement `transferOwnership` mutation with atomic transaction
+- [x] 19. Implement `transferOwnership` mutation
+  - [x] 19.1 Implement `transferOwnership` mutation with atomic transaction
     - Verify caller is authenticated and is the Room_Owner
     - Verify target is a current member of the room (any role except Owner/self)
     - Execute within a single PostgreSQL transaction with `FOR UPDATE` on both membership rows:

@@ -16,6 +16,7 @@ import { InviteUserInput } from './dto/invite-user.input';
 import { UpdateRoomInput } from './dto/update-room.input';
 import { GrantAdminInput } from './dto/grant-admin.input';
 import { RevokeAdminInput } from './dto/revoke-admin.input';
+import { TransferOwnershipInput } from './dto/transfer-ownership.input';
 import { RoomRole } from './entities/room-membership.entity';
 import { UserServiceClient } from '../users/user-service.client';
 import { FileService } from '../file/file.service';
@@ -386,6 +387,112 @@ export class RoomsService {
 
     this.logger.log(`User ${targetId} demoted to member in room ${roomId}`);
     return updatedMembership;
+  }
+
+  // AI-generated: transferOwnership mutation with atomic transaction and FOR UPDATE locking
+  /**
+   * Transfers room ownership from the caller to a target member atomically.
+   *
+   * Executes within a single PostgreSQL transaction with `FOR UPDATE` locking on
+   * both membership rows to prevent any concurrent operation from observing an
+   * intermediate state where the room has zero or two owners.
+   *
+   * Business rules (enforced in order):
+   * 1. Caller must be the Room_Owner (FORBIDDEN if not — Req 16.3).
+   * 2. Target must not be the caller (BAD_USER_INPUT for self-transfer — Req 16.4).
+   * 3. Target must be a current member of the room (BAD_USER_INPUT if not — Req 16.5).
+   * 4. Target must not be the current owner (implied by step 2).
+   * 5. Atomically:
+   *    a. Lock both membership rows with FOR UPDATE.
+   *    b. Set target's role to 'owner'.
+   *    c. Set caller's role to 'member' (NOT admin — Req 16.2).
+   *    d. Update chat_rooms.owner_id to target's user ID.
+   *
+   * @param callerId - UUID of the authenticated user (must be room owner).
+   * @param input    - Validated input containing roomId and userId (target).
+   * @returns The updated `ChatRoomEntity` with new ownerId.
+   *
+   * Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7
+   */
+  async transferOwnership(
+    callerId: string,
+    input: TransferOwnershipInput,
+  ): Promise<ChatRoomEntity> {
+    const { roomId, userId: targetId } = input;
+
+    // Step 1: Verify caller is the Room_Owner (Req 16.3)
+    const membershipRepo = this.dataSource.getRepository(RoomMembershipEntity);
+    const callerMembership = await membershipRepo.findOne({
+      where: { roomId, userId: callerId },
+    });
+
+    if (!callerMembership || callerMembership.role !== RoomRole.OWNER) {
+      throw new GraphQLError('Only the room owner can transfer ownership', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    // Step 2: Reject self-transfer (Req 16.4)
+    if (targetId === callerId) {
+      throw new GraphQLError('Cannot transfer ownership to yourself', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    }
+
+    // Step 3: Verify target is a current member of the room (Req 16.5)
+    const targetMembership = await membershipRepo.findOne({
+      where: { roomId, userId: targetId },
+    });
+
+    if (!targetMembership) {
+      throw new GraphQLError('Target user is not a member of this room', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    }
+
+    // Step 4: Execute atomic ownership transfer within a transaction (Req 16.6, 16.7)
+    // Uses FOR UPDATE to lock both membership rows, preventing concurrent
+    // operations from observing an intermediate state with zero or two owners.
+    const updatedRoom = await this.dataSource.transaction(async (manager) => {
+      // Lock both membership rows atomically (design: step 1)
+      await manager.query(
+        `SELECT * FROM room_memberships WHERE room_id = $1 AND user_id IN ($2, $3) FOR UPDATE`,
+        [roomId, callerId, targetId],
+      );
+
+      // Set target's role to 'owner' (design: step 2)
+      await manager
+        .createQueryBuilder()
+        .update(RoomMembershipEntity)
+        .set({ role: RoomRole.OWNER })
+        .where('room_id = :roomId AND user_id = :targetId', { roomId, targetId })
+        .execute();
+
+      // Set caller's role to 'member' — NOT admin (design: step 3, Req 16.2)
+      await manager
+        .createQueryBuilder()
+        .update(RoomMembershipEntity)
+        .set({ role: RoomRole.MEMBER })
+        .where('room_id = :roomId AND user_id = :callerId', { roomId, callerId })
+        .execute();
+
+      // Update chat_rooms.owner_id to target's user ID (design: step 4)
+      await manager
+        .createQueryBuilder()
+        .update(ChatRoomEntity)
+        .set({ ownerId: targetId })
+        .where('id = :roomId', { roomId })
+        .execute();
+
+      // Return the updated room entity
+      return manager.findOneOrFail(ChatRoomEntity, { where: { id: roomId } });
+    });
+
+    this.logger.log(
+      `Ownership transferred in room ${roomId}: ${callerId} → ${targetId}`,
+    );
+
+    return updatedRoom;
   }
 
   // AI-generated: Reworked handleUserDeletion implementing ownership-gating behavior
