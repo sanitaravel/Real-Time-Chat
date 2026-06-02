@@ -12,14 +12,14 @@ import { RoomsService } from './rooms.service';
  * BrokerService when a `user:deleted:{userId}` message is received via Redis Pub/Sub.
  *
  * When triggered, it delegates to `RoomsService.handleUserDeletion()` which performs
- * the following atomic database cleanup:
- * - Removes the user from all `room_memberships` records (Req 14.6)
+ * the following atomic database cleanup (ownership-gating behavior):
+ * - Removes the user from all `room_memberships` records where user is NOT an owner (Req 14.6)
  * - Updates all messages authored by the user: sets `sender_id` to the tombstone sentinel UUID (Req 14.8)
- * - Sets `owner_id` to null on all `chat_rooms` where the user is Room_Owner (Req 14.9)
+ * - Deletes all `chat_rooms` where the user is the sole member (owner of an empty room) (Req 14.10)
  *
  * Subscription termination (Req 14.7) is handled separately by `SubscriptionsService`.
  *
- * Requirements: 14.6, 14.7, 14.8, 14.9
+ * Requirements: 14.6, 14.7, 14.8, 14.10
  */
 @Injectable()
 export class UserDeletionHandler {

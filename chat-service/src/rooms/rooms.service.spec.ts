@@ -955,21 +955,24 @@ describe('Property 7: Avatar URL Validation (Chat room)', () => {
 // Feature: real-time-chat, Property 10: Account Deletion Cleans Up Memberships
 // Validates: Requirements 14.6, 14.8
 
-describe('Property 10: Account Deletion Cleans Up Memberships', () => {
+describe('Property 10: Account Deletion Cleans Up Memberships (Ownership-Gating)', () => {
   let service: RoomsService;
+
+  const mockQueryBuilder = {
+    delete: jest.fn().mockReturnThis(),
+    from: jest.fn().mockReturnThis(),
+    update: jest.fn().mockReturnThis(),
+    set: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    execute: jest.fn().mockResolvedValue({ affected: 1 }),
+  };
 
   const mockManager = {
     create: jest.fn(),
     save: jest.fn(),
     delete: jest.fn(),
-    createQueryBuilder: jest.fn(),
-  };
-
-  const mockQueryBuilder = {
-    update: jest.fn().mockReturnThis(),
-    set: jest.fn().mockReturnThis(),
-    where: jest.fn().mockReturnThis(),
-    execute: jest.fn(),
+    createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
   };
 
   const mockDataSource = {
@@ -995,11 +998,13 @@ describe('Property 10: Account Deletion Cleans Up Memberships', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
 
-    mockManager.delete.mockResolvedValue({ affected: 1 });
     mockManager.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+    mockQueryBuilder.delete.mockReturnThis();
+    mockQueryBuilder.from.mockReturnThis();
     mockQueryBuilder.update.mockReturnThis();
     mockQueryBuilder.set.mockReturnThis();
     mockQueryBuilder.where.mockReturnThis();
+    mockQueryBuilder.andWhere.mockReturnThis();
     mockQueryBuilder.execute.mockResolvedValue({ affected: 1 });
 
     const module: TestingModule = await Test.createTestingModule({
@@ -1015,24 +1020,40 @@ describe('Property 10: Account Deletion Cleans Up Memberships', () => {
     service = module.get<RoomsService>(RoomsService);
   });
 
-  // ── Property test: user deletion removes from all memberships ──────────
+  // ── Property test: user deletion removes from non-owned room memberships ──
 
   fcIt.prop(
     [fc.uuid()],
     { numRuns: 100 },
   )(
-    'after user deletion, the user does not appear in any room membership',
+    'after user deletion, the user is removed from all room memberships where user is NOT an owner',
     async (userId: string) => {
       // Clear mocks before each iteration to isolate assertions
-      mockManager.delete.mockClear();
-      mockManager.delete.mockResolvedValue({ affected: 1 });
+      mockManager.createQueryBuilder.mockClear();
+      mockQueryBuilder.delete.mockClear().mockReturnThis();
+      mockQueryBuilder.from.mockClear().mockReturnThis();
+      mockQueryBuilder.where.mockClear().mockReturnThis();
+      mockQueryBuilder.andWhere.mockClear().mockReturnThis();
+      mockQueryBuilder.execute.mockClear().mockResolvedValue({ affected: 1 });
+      mockQueryBuilder.update.mockClear().mockReturnThis();
+      mockQueryBuilder.set.mockClear().mockReturnThis();
+      mockManager.createQueryBuilder.mockReturnValue(mockQueryBuilder);
 
       await service.handleUserDeletion(userId);
 
-      // Verify that delete was called on RoomMembershipEntity with the correct userId
-      expect(mockManager.delete).toHaveBeenCalledTimes(1);
-      expect(mockManager.delete).toHaveBeenCalledWith(
-        RoomMembershipEntity,
+      // Verify that the first query builder call is a DELETE from RoomMembershipEntity
+      expect(mockQueryBuilder.delete).toHaveBeenCalled();
+      expect(mockQueryBuilder.from).toHaveBeenCalledWith(RoomMembershipEntity);
+
+      // Verify the WHERE clause targets the user's memberships
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+        'user_id = :userId',
+        { userId },
+      );
+
+      // Verify the AND WHERE clause excludes rooms owned by the user
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'room_id NOT IN (SELECT id FROM chat_rooms WHERE owner_id = :userId)',
         { userId },
       );
     },
@@ -1052,11 +1073,14 @@ describe('Property 10: Account Deletion Cleans Up Memberships', () => {
       mockQueryBuilder.set.mockClear().mockReturnThis();
       mockQueryBuilder.where.mockClear().mockReturnThis();
       mockQueryBuilder.execute.mockClear().mockResolvedValue({ affected: 1 });
+      mockQueryBuilder.delete.mockClear().mockReturnThis();
+      mockQueryBuilder.from.mockClear().mockReturnThis();
+      mockQueryBuilder.andWhere.mockClear().mockReturnThis();
       mockManager.createQueryBuilder.mockReturnValue(mockQueryBuilder);
 
       await service.handleUserDeletion(userId);
 
-      // Verify the query builder was invoked to update MessageEntity (first call)
+      // Verify the query builder was invoked to update MessageEntity
       expect(mockQueryBuilder.update).toHaveBeenCalledWith(MessageEntity);
 
       // Verify the sender_id is set to the tombstone sentinel UUID
@@ -1069,41 +1093,42 @@ describe('Property 10: Account Deletion Cleans Up Memberships', () => {
         'sender_id = :userId',
         { userId },
       );
-
-      // Verify the update was executed
-      expect(mockQueryBuilder.execute).toHaveBeenCalledTimes(2);
     },
   );
 
-  // ── Property test: owner_id set to null on all rooms owned by the user ─
+  // ── Property test: sole-member rooms are deleted ─
 
   fcIt.prop(
     [fc.uuid()],
     { numRuns: 100 },
   )(
-    'after user deletion, owner_id is set to null on all rooms owned by the user (Req 14.9)',
+    'after user deletion, rooms where the user is the sole member (owner of empty room) are deleted (Req 14.10)',
     async (userId: string) => {
       // Clear mocks before each iteration to isolate assertions
       mockManager.createQueryBuilder.mockClear();
+      mockQueryBuilder.delete.mockClear().mockReturnThis();
+      mockQueryBuilder.from.mockClear().mockReturnThis();
       mockQueryBuilder.update.mockClear().mockReturnThis();
       mockQueryBuilder.set.mockClear().mockReturnThis();
       mockQueryBuilder.where.mockClear().mockReturnThis();
+      mockQueryBuilder.andWhere.mockClear().mockReturnThis();
       mockQueryBuilder.execute.mockClear().mockResolvedValue({ affected: 1 });
       mockManager.createQueryBuilder.mockReturnValue(mockQueryBuilder);
 
       await service.handleUserDeletion(userId);
 
-      // Verify that the second createQueryBuilder call updates ChatRoomEntity
-      expect(mockQueryBuilder.update).toHaveBeenCalledWith(ChatRoomEntity);
+      // Verify that a DELETE from ChatRoomEntity was called (the third query builder call)
+      expect(mockQueryBuilder.from).toHaveBeenCalledWith(ChatRoomEntity);
 
-      // Verify the owner_id is set to null
-      expect(mockQueryBuilder.set).toHaveBeenCalledWith({
-        ownerId: null,
-      });
-
-      // Verify the WHERE clause targets the correct user's owned rooms
+      // Verify the WHERE clause targets the user's owned rooms
       expect(mockQueryBuilder.where).toHaveBeenCalledWith(
         'owner_id = :userId',
+        { userId },
+      );
+
+      // Verify the AND WHERE clause checks the room has no other members
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'id NOT IN (SELECT room_id FROM room_memberships WHERE user_id != :userId)',
         { userId },
       );
     },
@@ -1115,17 +1140,18 @@ describe('Property 10: Account Deletion Cleans Up Memberships', () => {
     [fc.uuid()],
     { numRuns: 100 },
   )(
-    'membership removal, message tombstoning, and owner nullification happen in a single transaction',
+    'membership removal, message tombstoning, and sole-member room deletion happen in a single transaction',
     async (userId: string) => {
       // Clear mocks before each iteration to isolate assertions
       mockDataSource.transaction.mockClear();
-      mockManager.delete.mockClear();
       mockManager.createQueryBuilder.mockClear();
-      mockManager.delete.mockResolvedValue({ affected: 1 });
       mockManager.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+      mockQueryBuilder.delete.mockClear().mockReturnThis();
+      mockQueryBuilder.from.mockClear().mockReturnThis();
       mockQueryBuilder.update.mockClear().mockReturnThis();
       mockQueryBuilder.set.mockClear().mockReturnThis();
       mockQueryBuilder.where.mockClear().mockReturnThis();
+      mockQueryBuilder.andWhere.mockClear().mockReturnThis();
       mockQueryBuilder.execute.mockClear().mockResolvedValue({ affected: 1 });
       mockDataSource.transaction.mockImplementation(
         async (cb: (manager: typeof mockManager) => Promise<unknown>) =>
@@ -1138,8 +1164,8 @@ describe('Property 10: Account Deletion Cleans Up Memberships', () => {
       expect(mockDataSource.transaction).toHaveBeenCalledTimes(1);
 
       // Verify all three operations happened within the same transaction callback
-      expect(mockManager.delete).toHaveBeenCalledTimes(1);
-      expect(mockManager.createQueryBuilder).toHaveBeenCalledTimes(2);
+      // (3 createQueryBuilder calls: delete memberships, update messages, delete rooms)
+      expect(mockManager.createQueryBuilder).toHaveBeenCalledTimes(3);
     },
   );
 });

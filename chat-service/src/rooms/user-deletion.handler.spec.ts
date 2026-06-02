@@ -10,7 +10,7 @@ import { BrokerUserDeletedPayload } from '../broker/broker.events';
  * Verifies that the handler correctly delegates to RoomsService.handleUserDeletion()
  * when a BROKER_USER_DELETED event is received, and handles errors gracefully.
  *
- * Requirements: 14.6, 14.7, 14.8, 14.9
+ * Requirements: 14.6, 14.7, 14.8, 14.10
  */
 describe('UserDeletionHandler', () => {
   let handler: UserDeletionHandler;

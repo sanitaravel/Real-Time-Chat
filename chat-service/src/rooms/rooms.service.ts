@@ -1,4 +1,4 @@
-// AI-generated: RoomsService implementing createRoom, inviteUser, updateRoom, and handleUserDeletion with atomic transactions
+// AI-generated: RoomsService implementing createRoom, inviteUser, updateRoom, and handleUserDeletion with ownership-gating behavior
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -257,35 +257,46 @@ export class RoomsService {
     return savedRoom;
   }
 
+  // AI-generated: Reworked handleUserDeletion implementing ownership-gating behavior
   /**
-   * Handles the side-effects of a user account deletion within the Chat Service.
-   *
-   * Performs the following cleanup atomically:
-   * 1. Remove the user from all `room_memberships` records.
-   * 2. Update all messages authored by the user: set `sender_id` to the tombstone sentinel UUID.
-   *
-   * @param userId - UUID of the deleted user.
-   *
-   * Requirements: 14.6, 14.8
-   */
-  /**
-   * Performs database cleanup when a user account is deleted.
+   * Performs database cleanup when a user account is deleted (ownership-gating behavior).
    *
    * All operations are wrapped in a single transaction for atomicity:
-   * 1. Remove user from all room_memberships records (Req 14.6)
-   * 2. Update all messages authored by the user: set sender_id to tombstone sentinel (Req 14.8)
-   * 3. Set owner_id to null on all chat_rooms where the user is Room_Owner (Req 14.9)
+   * 1. Remove user from all `room_memberships` where the user is NOT the room owner (Req 14.6)
+   * 2. Update all messages authored by the user: set `sender_id` to tombstone sentinel (Req 14.8)
+   * 3. Delete all `chat_rooms` where the user is the sole member (owner of an empty room) (Req 14.10)
+   *
+   * Note: The old behavior of setting `owner_id` to null has been removed.
+   * Under ownership-gating, users who own rooms with other members cannot delete
+   * their account (enforced by User Service). When deletion proceeds, the user
+   * either owns no rooms or only owns rooms where they are the sole member.
+   * Those sole-member rooms are deleted entirely.
+   *
+   * Subscription termination (Req 14.7) is handled separately by `SubscriptionsService`
+   * which listens to the same `BROKER_USER_DELETED` event and terminates connections
+   * within 5 seconds.
    *
    * @param userId - UUID of the deleted user.
    *
-   * Requirements: 14.6, 14.8, 14.9
+   * Requirements: 14.6, 14.8, 14.10
    */
   async handleUserDeletion(userId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      // Step 1: Remove user from all room memberships (Req 14.6)
-      await manager.delete(RoomMembershipEntity, { userId });
+      // Step 1: Remove user from all room_memberships where user is NOT the owner (Req 14.6)
+      // The user may be a member/admin in rooms owned by others — remove those memberships.
+      await manager
+        .createQueryBuilder()
+        .delete()
+        .from(RoomMembershipEntity)
+        .where('user_id = :userId', { userId })
+        .andWhere(
+          'room_id NOT IN ' +
+            '(SELECT id FROM chat_rooms WHERE owner_id = :userId)',
+          { userId },
+        )
+        .execute();
 
-      // Step 2: Update messages sender_id to tombstone sentinel (Req 14.8)
+      // Step 2: Update all messages authored by the user: set sender_id to tombstone sentinel (Req 14.8)
       await manager
         .createQueryBuilder()
         .update(MessageEntity)
@@ -293,12 +304,20 @@ export class RoomsService {
         .where('sender_id = :userId', { userId })
         .execute();
 
-      // Step 3: Set owner_id to null on all chat_rooms where the user is Room_Owner (Req 14.9)
+      // Step 3: Delete all chat_rooms where the user is the sole member (Req 14.10)
+      // Under ownership-gating, if deletion proceeds, the user only owns rooms
+      // where they are the sole member. Delete those rooms entirely.
+      // The ON DELETE CASCADE on room_memberships and messages will clean up related rows.
       await manager
         .createQueryBuilder()
-        .update(ChatRoomEntity)
-        .set({ ownerId: null })
+        .delete()
+        .from(ChatRoomEntity)
         .where('owner_id = :userId', { userId })
+        .andWhere(
+          'id NOT IN ' +
+            '(SELECT room_id FROM room_memberships WHERE user_id != :userId)',
+          { userId },
+        )
         .execute();
     });
 

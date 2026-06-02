@@ -207,8 +207,8 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Cursor path: `before` parameter correctly filters messages
     - _Requirements: 11.2_
 
-- [ ] 16. Implement account deletion side-effects in Chat Service (REWORK — old behavior replaced by ownership gating)
-  - [ ] 16.1 Rework `user:deleted:{userId}` handler to implement new ownership-gating behavior
+- [x] 16. Implement account deletion side-effects in Chat Service (REWORK — old behavior replaced by ownership gating)
+  - [x] 16.1 Rework `user:deleted:{userId}` handler to implement new ownership-gating behavior
     - Remove the old logic that set `owner_id` to null on owned rooms
     - When handling `user:deleted:{userId}` event: remove user from all `room_memberships` records where user is NOT an owner
     - Update all `messages` authored by the user: set `sender_id` to the tombstone sentinel UUID
