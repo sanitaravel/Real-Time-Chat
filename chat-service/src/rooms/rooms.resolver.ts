@@ -12,6 +12,7 @@ import { CreateRoomInput } from './dto/create-room.input';
 import { InviteUserInput } from './dto/invite-user.input';
 import { UpdateRoomInput } from './dto/update-room.input';
 import { GrantAdminInput } from './dto/grant-admin.input';
+import { RevokeAdminInput } from './dto/revoke-admin.input';
 
 /**
  * RoomsResolver exposes GraphQL mutations for chat room management.
@@ -111,5 +112,28 @@ export class RoomsResolver {
     @Args('input') input: GrantAdminInput,
   ): Promise<RoomMembership> {
     return this.roomsService.grantAdmin(user.sub, input);
+  }
+
+  /**
+   * Demotes a current Admin to Member within a chat room.
+   *
+   * Only the Room_Owner may call this mutation. Returns the updated RoomMembership.
+   *
+   * @param user  - The authenticated user extracted from the JWT (must be the room owner).
+   * @param input - Validated input containing roomId and userId (target admin).
+   * @returns The updated `RoomMembership`.
+   *
+   * Requirements: 15.6, 15.7, 15.8, 15.9, 15.10
+   */
+  @Mutation(() => RoomMembership, {
+    description:
+      'Demote a room admin to Member. Only the room owner may perform this action.',
+  })
+  @UseGuards(JwtAuthGuard)
+  async revokeAdmin(
+    @CurrentUser() user: JwtPayload,
+    @Args('input') input: RevokeAdminInput,
+  ): Promise<RoomMembership> {
+    return this.roomsService.revokeAdmin(user.sub, input);
   }
 }

@@ -227,14 +227,14 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - This enforces at the database level that each room has exactly one owner
     - _Requirements: 15.1, 16.7_
 
-- [ ] 18. Implement `grantAdmin` and `revokeAdmin` mutations
+- [x] 18. Implement `grantAdmin` and `revokeAdmin` mutations
   - [x] 18.1 Implement `grantAdmin` mutation in RoomsModule
     - Verify caller is authenticated and is the Room_Owner of the target room
     - Verify target user is a current Member (not Admin or Owner) of the room
     - Update target's `role` from `'member'` to `'admin'`; return updated `RoomMembership`
     - Return `FORBIDDEN` if caller is not owner; return `CONFLICT` if target is already Admin; return `BAD_USER_INPUT` if target is Owner; return `NOT_FOUND` if target is not a member
     - _Requirements: 15.2, 15.3, 15.4, 15.5, 15.9, 15.10_
-  - [ ] 18.2 Implement `revokeAdmin` mutation in RoomsModule
+  - [x] 18.2 Implement `revokeAdmin` mutation in RoomsModule
     - Verify caller is authenticated and is the Room_Owner of the target room
     - Verify target user is a current Admin of the room
     - Update target's `role` from `'admin'` to `'member'`; return updated `RoomMembership`

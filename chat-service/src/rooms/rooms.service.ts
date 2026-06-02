@@ -15,6 +15,7 @@ import { CreateRoomInput } from './dto/create-room.input';
 import { InviteUserInput } from './dto/invite-user.input';
 import { UpdateRoomInput } from './dto/update-room.input';
 import { GrantAdminInput } from './dto/grant-admin.input';
+import { RevokeAdminInput } from './dto/revoke-admin.input';
 import { RoomRole } from './entities/room-membership.entity';
 import { UserServiceClient } from '../users/user-service.client';
 import { FileService } from '../file/file.service';
@@ -324,6 +325,66 @@ export class RoomsService {
     const updatedMembership = await membershipRepo.save(targetMembership);
 
     this.logger.log(`User ${targetId} promoted to admin in room ${roomId}`);
+    return updatedMembership;
+  }
+
+  // AI-generated: revokeAdmin demoting an Admin to Member role
+  /**
+   * Demotes a room admin from 'admin' to 'member'.
+   *
+   * Business rules (enforced in order):
+   * 1. Caller must be the Room_Owner (FORBIDDEN if not — Req 15.7).
+   * 2. Target must be a current member of the room (NOT_FOUND if not — Req 15.10).
+   * 3. Target must currently be an Admin (BAD_USER_INPUT if not — Req 15.8).
+   * 4. Update target's role from 'admin' to 'member' and return the updated membership.
+   *
+   * @param callerId - UUID of the authenticated user (must be room owner).
+   * @param input    - Validated input containing roomId and userId (target).
+   * @returns The updated `RoomMembershipEntity` with role set to 'member'.
+   *
+   * Requirements: 15.6, 15.7, 15.8, 15.9, 15.10
+   */
+  async revokeAdmin(
+    callerId: string,
+    input: RevokeAdminInput,
+  ): Promise<RoomMembershipEntity> {
+    const { roomId, userId: targetId } = input;
+    const membershipRepo = this.dataSource.getRepository(RoomMembershipEntity);
+
+    // Step 1: Verify caller is the Room_Owner (Req 15.7)
+    const callerMembership = await membershipRepo.findOne({
+      where: { roomId, userId: callerId },
+    });
+
+    if (!callerMembership || callerMembership.role !== RoomRole.OWNER) {
+      throw new GraphQLError('Only the room owner can revoke admin privileges', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    // Step 2: Find target's membership (Req 15.10)
+    const targetMembership = await membershipRepo.findOne({
+      where: { roomId, userId: targetId },
+    });
+
+    if (!targetMembership) {
+      throw new GraphQLError('Target user is not a member of this room', {
+        extensions: { code: 'NOT_FOUND' },
+      });
+    }
+
+    // Step 3: Target must currently be an Admin (Req 15.8)
+    if (targetMembership.role !== RoomRole.ADMIN) {
+      throw new GraphQLError('User is not an Admin of this room', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    }
+
+    // Step 4: Demote target from 'admin' to 'member' (Req 15.6)
+    targetMembership.role = RoomRole.MEMBER;
+    const updatedMembership = await membershipRepo.save(targetMembership);
+
+    this.logger.log(`User ${targetId} demoted to member in room ${roomId}`);
     return updatedMembership;
   }
 
