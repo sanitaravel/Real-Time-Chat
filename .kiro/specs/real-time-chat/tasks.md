@@ -147,11 +147,11 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - After commit, publish `BrokerMessageEvent` to `chat:room:{roomId}` Redis channel; await ACK before returning success
     - Return `SERVICE_UNAVAILABLE` if Redis ACK is not received; return authorization error if sender is not a member
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 6.5, 6.7, 8.2_
-  - [ ]* 11.2 Write property test for sequence number uniqueness and monotonicity (Property 1)
+  - [x] 11.2 Write property test for sequence number uniqueness and monotonicity (Property 1)
     - **Property 1: Message Sequence Number Uniqueness and Monotonicity**
     - **Validates: Requirements 5.5, 8.2, 11.1**
     - For any N ≥ 2 concurrent send operations on the same room, resulting sequence numbers are N distinct integers in strictly ascending order
-  - [ ]* 11.3 Write property test for invalid message text rejection (Property 5)
+  - [x] 11.3 Write property test for invalid message text rejection (Property 5)
     - **Property 5: Invalid Message Text Rejection**
     - **Validates: Requirements 5.4**
     - Any empty, whitespace-only, or >4000-char string is rejected with a validation error and no message record is created
