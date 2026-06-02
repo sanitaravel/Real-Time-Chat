@@ -41,6 +41,13 @@ import { ResetTokenEntity } from './password/entities/reset-token.entity';
             'JWT_SECRET is required — service cannot start without a signing secret.',
         }),
         REDIS_URL: Joi.string().default('redis://localhost:6379'),
+        // Optional SMTP / Email configuration (defaults allow startup without email)
+        SMTP_HOST: Joi.string().default('localhost'),
+        SMTP_PORT: Joi.number().default(587),
+        SMTP_USER: Joi.string().default(''),
+        SMTP_PASS: Joi.string().default(''),
+        SMTP_FROM: Joi.string().default('no-reply@chat.local'),
+        FRONTEND_URL: Joi.string().default('http://localhost:3000'),
       }),
       validationOptions: {
         abortEarly: true,
@@ -70,6 +77,8 @@ import { ResetTokenEntity } from './password/entities/reset-token.entity';
       sortSchema: true,
       playground: false,
       introspection: true,
+      // AI-generated: Expose the HTTP request in the GraphQL context for resolvers
+      context: ({ req }: { req: unknown }) => ({ req }),
       formatError: (error) => ({
         message: error.message,
         extensions: {

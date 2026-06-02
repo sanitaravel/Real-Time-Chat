@@ -64,7 +64,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - For any string, update succeeds iff it is a valid absolute URL ≤ 2048 characters
 
 - [ ] 5. Implement User Service — PasswordModule (reset and change)
-  - [ ] 5.1 Implement `requestPasswordReset` mutation with rate limiting and email dispatch
+  - [x] 5.1 Implement `requestPasswordReset` mutation with rate limiting and email dispatch
     - Generate a cryptographically random Reset_Token (≥ 32 bytes); store bcrypt hash with 1-hour expiry; invalidate prior unexpired tokens
     - Return identical success response regardless of whether email is registered
     - Implement IP-based rate limiting (5 requests / 15-minute window) via Redis sorted set (`ratelimit:pwreset:{ip}`)

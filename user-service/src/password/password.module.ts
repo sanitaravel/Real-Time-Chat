@@ -1,14 +1,35 @@
-// AI-generated: PasswordModule — registers ResetTokenEntity with TypeORM
+// AI-generated: PasswordModule — registers PasswordService, PasswordResolver, EmailModule, and required entities
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ResetTokenEntity } from './entities/reset-token.entity';
+import { PasswordService } from './password.service';
+import { PasswordResolver } from './password.resolver';
+import { EmailModule } from '../email/email.module';
+import { UsersModule } from '../users/users.module';
+import { AuthModule } from '../auth/auth.module';
 
 /**
- * PasswordModule manages password reset and change operations.
- * Exports TypeOrmModule.forFeature so other modules can inject ResetTokenRepository.
+ * PasswordModule manages password-reset operations.
+ *
+ * Imports:
+ * - `TypeOrmModule.forFeature([ResetTokenEntity])` — repository for reset tokens
+ * - `UsersModule` — access to `UserRepository` for email lookup
+ * - `AuthModule` — provides the shared Redis client (REDIS_CLIENT token)
+ * - `EmailModule` — `EmailService` for dispatching reset emails
+ *
+ * Exports:
+ * - `TypeOrmModule` — so other modules can inject `ResetTokenRepository`
+ *
+ * Requirements: 13.1, 13.2, 13.3, 13.4, 13.9, 13.11
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([ResetTokenEntity])],
-  exports: [TypeOrmModule],
+  imports: [
+    TypeOrmModule.forFeature([ResetTokenEntity]),
+    UsersModule,
+    AuthModule,
+    EmailModule,
+  ],
+  providers: [PasswordService, PasswordResolver],
+  exports: [TypeOrmModule, PasswordService],
 })
 export class PasswordModule {}
