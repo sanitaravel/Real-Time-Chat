@@ -321,7 +321,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Test: user owns mix of empty and non-empty rooms → blocked by non-empty room IDs only
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5_
 
-- [ ] 22. Checkpoint — Role management and ownership gating
+- [x] 22. Checkpoint — Role management and ownership gating
   - Ensure all new role management, ownership transfer, remove member, and account deletion gating tests pass, ask the user if questions arise.
 
 - [ ] 23. Write integration tests for role management and ownership features
