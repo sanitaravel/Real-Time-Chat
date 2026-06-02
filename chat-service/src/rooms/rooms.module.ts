@@ -1,4 +1,4 @@
-// AI-generated: RoomsModule wiring TypeORM entities, RoomsService, RoomsResolver, and UserServiceClient
+// AI-generated: RoomsModule wiring TypeORM entities, RoomsService, RoomsResolver, UserServiceClient, and FileModule
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ChatRoomEntity } from './entities/chat-room.entity';
@@ -9,6 +9,7 @@ import { RoomsService } from './rooms.service';
 import { RoomsResolver } from './rooms.resolver';
 import { AuthModule } from '../auth/auth.module';
 import { UserServiceClient } from '../users/user-service.client';
+import { FileModule } from '../file/file.module';
 
 /**
  * RoomsModule provides chat room management functionality.
@@ -16,12 +17,14 @@ import { UserServiceClient } from '../users/user-service.client';
  * Registers:
  * - TypeORM repositories for `ChatRoomEntity`, `RoomMembershipEntity`,
  *   `InvitationEntity`, and `RoomSequenceEntity`
- * - `RoomsService` — business logic for room creation and invite management
- * - `RoomsResolver` — GraphQL resolver exposing `createRoom` and `inviteUser` mutations
+ * - `RoomsService` — business logic for room creation, invite, and update management
+ * - `RoomsResolver` — GraphQL resolver exposing `createRoom`, `inviteUser`, and `updateRoom` mutations
  * - `UserServiceClient` — HTTP client for verifying user existence in User Service
  * - `AuthModule` — provides `JwtAuthGuard` and Redis client for Pub/Sub publishing
+ * - `FileModule` — provides `FileService` for room avatar file storage
  *
- * Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10
+ * Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10,
+ *              4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.21, 4.22
  */
 @Module({
   imports: [
@@ -32,6 +35,7 @@ import { UserServiceClient } from '../users/user-service.client';
       RoomSequenceEntity,
     ]),
     AuthModule,
+    FileModule,
   ],
   providers: [RoomsService, RoomsResolver, UserServiceClient],
   exports: [RoomsService],

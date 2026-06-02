@@ -113,7 +113,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Check Redis denylist (`denylist:{userId}`) on every request; reject deleted users
     - _Requirements: 2.5, 14.5_
 
-- [ ] 10. Implement Chat Service — RoomsModule
+- [x] 10. Implement Chat Service — RoomsModule
   - [x] 10.1 Implement `createRoom` mutation
     - Validate room name (non-empty, ≤ 100 chars, not whitespace-only); create `ChatRoomEntity` and `RoomMembershipEntity`; create `RoomSequenceEntity` row; set `ownerId`
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
@@ -122,7 +122,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Return authorization error if requester is not a member; return conflict error if target is already a member; return not-found/validation error for invalid target user ID
     - Publish `user:memberships:{userId}` event on Redis so active subscriptions pick up the new room
     - _Requirements: 4.6, 4.7, 4.8, 4.9, 4.10_
-  - [ ] 10.3 Implement `updateRoom` mutation (owner only, description + avatar)
+  - [x] 10.3 Implement `updateRoom` mutation (owner only, description + avatar)
     - Validate description ≤ 300 Unicode codepoints; validate avatarUrl as absolute URL ≤ 2048 chars
     - Enforce owner-only authorization; reject both `avatarUrl` + `avatarFile`; reject no-field requests
     - Delegate file storage to `FileModule`; return error without persisting partial state on storage failure

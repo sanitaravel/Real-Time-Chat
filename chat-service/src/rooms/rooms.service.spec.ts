@@ -11,6 +11,7 @@ import { CreateRoomInput } from './dto/create-room.input';
 import { InviteUserInput } from './dto/invite-user.input';
 import { REDIS_CLIENT } from '../auth/redis.provider';
 import { UserServiceClient } from '../users/user-service.client';
+import { FileService } from '../file/file.service';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 
@@ -48,6 +49,11 @@ describe('RoomsService', () => {
     userExists: jest.fn().mockResolvedValue(true),
   };
 
+  /** Mock FileService */
+  const mockFileService = {
+    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+  };
+
   /** Mock RoomMembership repository returned by getRepository */
   const mockMembershipRepo = {
     findOne: jest.fn(),
@@ -63,6 +69,7 @@ describe('RoomsService', () => {
         { provide: DataSource, useValue: mockDataSource },
         { provide: REDIS_CLIENT, useValue: mockRedisClient },
         { provide: UserServiceClient, useValue: mockUserServiceClient },
+        { provide: FileService, useValue: mockFileService },
       ],
     }).compile();
 

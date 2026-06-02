@@ -1,5 +1,5 @@
-// AI-generated: RoomsService implementing createRoom and inviteUser with atomic transactions
-import { Injectable, Inject } from '@nestjs/common';
+// AI-generated: RoomsService implementing createRoom, inviteUser, and updateRoom with atomic transactions
+import { Injectable, Inject, Logger } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -12,21 +12,27 @@ import { InvitationEntity } from './entities/invitation.entity';
 import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
 import { CreateRoomInput } from './dto/create-room.input';
 import { InviteUserInput } from './dto/invite-user.input';
+import { UpdateRoomInput } from './dto/update-room.input';
 import { UserServiceClient } from '../users/user-service.client';
+import { FileService } from '../file/file.service';
 
 /**
  * RoomsService handles business logic for chat room management.
  *
- * Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10
+ * Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10,
+ *              4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.21, 4.22
  */
 @Injectable()
 export class RoomsService {
+  private readonly logger = new Logger(RoomsService.name);
+
   constructor(
     @InjectDataSource()
     private readonly dataSource: DataSource,
     @Inject(REDIS_CLIENT)
     private readonly redisClient: Redis,
     private readonly userServiceClient: UserServiceClient,
+    private readonly fileService: FileService,
   ) {}
 
   /**
@@ -158,5 +164,95 @@ export class RoomsService {
     await this.redisClient.publish(channel, JSON.stringify({ roomId, inviteeId }));
 
     return invitation;
+  }
+
+  /**
+   * Updates a chat room's description and/or avatar.
+   *
+   * Business rules (enforced in order per Requirements 4.18, 4.20):
+   * 1. Load the room — return NOT_FOUND if it doesn't exist.
+   * 2. Verify the requester is the Room_Owner (FORBIDDEN if not — Req 4.18).
+   * 3. Reject if no fields are provided (BAD_USER_INPUT — Req 4.20, after ownership check).
+   * 4. Reject if both avatarUrl and avatarFile are present (BAD_USER_INPUT — Req 4.16).
+   * 5. Validate description codepoint length and null bytes (handled by DTO validators).
+   * 6. Validate avatarUrl format and length (handled by DTO validators).
+   * 7. If avatarFile is provided, delegate to FileService; abort without persisting on failure (Req 4.22).
+   * 8. Persist updates and return the updated ChatRoomEntity.
+   *
+   * @param userId - UUID of the authenticated user performing the update.
+   * @param input  - Validated input containing roomId and optional fields.
+   * @returns The updated `ChatRoomEntity`.
+   *
+   * Requirements: 4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.21, 4.22
+   */
+  async updateRoom(
+    userId: string,
+    input: UpdateRoomInput,
+  ): Promise<ChatRoomEntity> {
+    const { roomId, description, avatarUrl, avatarFile } = input;
+
+    // Step 1: Load the room
+    const roomRepo = this.dataSource.getRepository(ChatRoomEntity);
+    const room = await roomRepo.findOne({ where: { id: roomId } });
+
+    if (!room) {
+      throw new GraphQLError('Chat room not found', {
+        extensions: { code: 'NOT_FOUND' },
+      });
+    }
+
+    // Step 2: Verify requester is the Room_Owner (Req 4.18)
+    if (room.ownerId !== userId) {
+      throw new GraphQLError('Only the room owner can update room details', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    // Step 3: Check that at least one field is provided (Req 4.20)
+    const hasDescription = description !== undefined;
+    const hasAvatarUrl = avatarUrl !== undefined;
+    const hasAvatarFile = avatarFile !== undefined;
+
+    if (!hasDescription && !hasAvatarUrl && !hasAvatarFile) {
+      throw new GraphQLError(
+        'At least one field (description, avatarUrl, or avatarFile) must be provided.',
+        { extensions: { code: 'BAD_USER_INPUT' } },
+      );
+    }
+
+    // Step 4: Reject if both avatarUrl and avatarFile are provided (Req 4.16)
+    if (hasAvatarUrl && hasAvatarFile) {
+      throw new GraphQLError(
+        'avatarUrl and avatarFile are mutually exclusive. Provide only one.',
+        { extensions: { code: 'BAD_USER_INPUT' } },
+      );
+    }
+
+    // Step 5: Resolve file upload BEFORE any DB write — if it fails, do NOT persist (Req 4.22)
+    let resolvedAvatarUrl: string | null | undefined;
+    if (hasAvatarFile) {
+      const resolvedFile = await avatarFile;
+      // FileService throws BadRequestException or InternalServerErrorException on failure
+      const storedUrl = await this.fileService.storeAvatar(resolvedFile!);
+      resolvedAvatarUrl = storedUrl;
+    } else if (hasAvatarUrl) {
+      // Empty string or null clears the avatar URL (Req 4.13)
+      resolvedAvatarUrl = avatarUrl === '' ? null : avatarUrl!;
+    }
+
+    // Step 6: Apply updates to the entity
+    if (hasDescription) {
+      // Empty string clears the description (Req 4.11)
+      room.description = description === '' ? null : description!;
+    }
+    if (resolvedAvatarUrl !== undefined) {
+      room.avatarUrl = resolvedAvatarUrl;
+    }
+
+    // Step 7: Persist the updated room
+    const savedRoom = await roomRepo.save(room);
+    this.logger.log(`Room updated: ${savedRoom.id}`);
+
+    return savedRoom;
   }
 }

@@ -1,4 +1,4 @@
-// AI-generated: RoomsResolver implementing createRoom and inviteUser GraphQL mutations
+// AI-generated: RoomsResolver implementing createRoom, inviteUser, and updateRoom GraphQL mutations
 import { Resolver, Mutation, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
@@ -9,11 +9,12 @@ import { ChatRoom } from './models/chat-room.model';
 import { Invitation } from './models/invitation.model';
 import { CreateRoomInput } from './dto/create-room.input';
 import { InviteUserInput } from './dto/invite-user.input';
+import { UpdateRoomInput } from './dto/update-room.input';
 
 /**
  * RoomsResolver exposes GraphQL mutations for chat room management.
  *
- * Requirements: 4.1, 4.2, 4.6, 4.7, 4.8, 4.9, 4.10
+ * Requirements: 4.1, 4.2, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.21, 4.22
  */
 @Resolver(() => ChatRoom)
 export class RoomsResolver {
@@ -62,5 +63,28 @@ export class RoomsResolver {
     @Args('input') input: InviteUserInput,
   ): Promise<Invitation> {
     return this.roomsService.inviteUser(user.sub, input);
+  }
+
+  /**
+   * Updates a chat room's description and/or avatar.
+   *
+   * Only the Room_Owner may call this mutation. Returns the updated ChatRoom.
+   *
+   * @param user  - The authenticated user extracted from the JWT (must be the room owner).
+   * @param input - Validated update input containing roomId and at least one field.
+   * @returns The updated `ChatRoom`.
+   *
+   * Requirements: 4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.21, 4.22
+   */
+  @Mutation(() => ChatRoom, {
+    description:
+      'Update a chat room\'s description and/or avatar. Only the room owner may perform this action.',
+  })
+  @UseGuards(JwtAuthGuard)
+  async updateRoom(
+    @CurrentUser() user: JwtPayload,
+    @Args('input') input: UpdateRoomInput,
+  ): Promise<ChatRoom> {
+    return this.roomsService.updateRoom(user.sub, input);
   }
 }
