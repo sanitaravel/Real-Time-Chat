@@ -63,7 +63,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - **Validates: Requirements 3.8, 3.9**
     - For any string, update succeeds iff it is a valid absolute URL ≤ 2048 characters
 
-- [ ] 5. Implement User Service — PasswordModule (reset and change)
+- [x] 5. Implement User Service — PasswordModule (reset and change)
   - [x] 5.1 Implement `requestPasswordReset` mutation with rate limiting and email dispatch
     - Generate a cryptographically random Reset_Token (≥ 32 bytes); store bcrypt hash with 1-hour expiry; invalidate prior unexpired tokens
     - Return identical success response regardless of whether email is registered
@@ -79,7 +79,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - **Property 8: Password Reset Token Single-Use**
     - **Validates: Requirements 13.5, 13.10**
     - First confirmation with a valid token succeeds; every subsequent attempt with the same token is rejected
-  - [ ] 5.4 Implement `changePassword` mutation (authenticated)
+  - [x] 5.4 Implement `changePassword` mutation (authenticated)
     - Validate new password length first; verify current password; reject if new == current; update hash
     - Derive target user from JWT only; return not-found error if user no longer exists
     - _Requirements: 13.12, 13.13, 13.14, 13.15, 13.16, 13.17, 13.18_

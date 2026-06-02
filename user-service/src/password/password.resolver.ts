@@ -1,8 +1,11 @@
-// AI-generated: PasswordResolver — GraphQL mutations for requestPasswordReset and confirmPasswordReset
+// AI-generated: PasswordResolver — GraphQL mutations for requestPasswordReset, confirmPasswordReset, and changePassword
 import { Resolver, Mutation, Args, Context } from '@nestjs/graphql';
-import { UsePipes, ValidationPipe } from '@nestjs/common';
+import { UsePipes, ValidationPipe, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { PasswordService } from './password.service';
+import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { JwtPayload } from '@real-time-chat/shared';
 
 /** Graphql execution context shape used to extract the HTTP request. */
 interface GqlContext {
@@ -10,13 +13,17 @@ interface GqlContext {
 }
 
 /**
- * PasswordResolver exposes the `requestPasswordReset` and `confirmPasswordReset`
- * GraphQL mutations.
+ * PasswordResolver exposes the `requestPasswordReset`, `confirmPasswordReset`,
+ * and `changePassword` GraphQL mutations.
  *
- * Both mutations are intentionally unauthenticated — users request or confirm
- * a reset precisely because they cannot log in. The `JwtAuthGuard` is NOT applied.
+ * `requestPasswordReset` and `confirmPasswordReset` are intentionally
+ * unauthenticated — users request or confirm a reset precisely because they
+ * cannot log in. The `JwtAuthGuard` is NOT applied to those mutations.
  *
- * Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11
+ * `changePassword` is authenticated — it requires a valid JWT.
+ *
+ * Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11,
+ *               13.12, 13.13, 13.14, 13.15, 13.16, 13.17, 13.18
  */
 @Resolver()
 @UsePipes(
@@ -104,5 +111,52 @@ export class PasswordResolver {
   ): Promise<boolean> {
     // AI-generated: Delegate to PasswordService which enforces all validation and DB operations
     return this.passwordService.confirmPasswordReset(token, newPassword);
+  }
+
+  /**
+   * Changes the authenticated user's password.
+   *
+   * The target user is derived exclusively from the JWT subject claim.
+   * No `userId` argument is accepted (Req 13.17).
+   *
+   * Validation order (Req 13.15):
+   * 1. New password length (8–72 chars) checked BEFORE any DB access.
+   * 2. User loaded from DB by JWT subject; NOT_FOUND if user doesn't exist (Req 13.18).
+   * 3. Current password verified against stored hash (Req 13.14).
+   * 4. New password checked to not be identical to current (Req 13.13).
+   *
+   * @param currentUser - The authenticated user's JWT payload (from JwtAuthGuard).
+   * @param currentPassword - The user's current password for verification.
+   * @param newPassword - The desired new password (8–72 chars).
+   * @returns `true` on successful password change.
+   * @throws GraphQLError `UNAUTHENTICATED` if no valid JWT is provided (Req 13.16).
+   * @throws GraphQLError `BAD_USER_INPUT` if the new password fails length validation (Req 13.15).
+   * @throws GraphQLError `NOT_FOUND` if the user no longer exists (Req 13.18).
+   * @throws GraphQLError `UNAUTHENTICATED` if `currentPassword` is incorrect (Req 13.14).
+   * @throws GraphQLError `BAD_USER_INPUT` if the new password equals the current password (Req 13.13).
+   *
+   * Requirements: 13.12, 13.13, 13.14, 13.15, 13.16, 13.17, 13.18
+   */
+  @UseGuards(JwtAuthGuard)
+  @Mutation(() => Boolean, {
+    description: [
+      'Change the authenticated user\'s password.',
+      'Requires a valid JWT (Req 13.16).',
+      'New password must be 8–72 characters (Req 13.15) and different from the current password (Req 13.13).',
+      'Returns UNAUTHENTICATED if the current password is incorrect (Req 13.14).',
+      'Returns NOT_FOUND if the user no longer exists (Req 13.18).',
+    ].join(' '),
+  })
+  async changePassword(
+    @CurrentUser() currentUser: JwtPayload,
+    @Args('currentPassword', { type: () => String }) currentPassword: string,
+    @Args('newPassword', { type: () => String }) newPassword: string,
+  ): Promise<boolean> {
+    // AI-generated: Derive userId from JWT only (Req 13.17); delegate all logic to PasswordService
+    return this.passwordService.changePassword(
+      currentUser.sub,
+      currentPassword,
+      newPassword,
+    );
   }
 }

@@ -305,4 +305,88 @@ export class PasswordService {
 
     return true;
   }
+
+  /**
+   * Changes the authenticated user's password.
+   *
+   * Steps:
+   * 1. Validate `newPassword` length (8–72 chars) BEFORE any DB access.
+   * 2. Load the user by `userId` (derived from JWT). Throw `NOT_FOUND` if user doesn't exist.
+   * 3. Verify `currentPassword` against stored hash. Throw `UNAUTHENTICATED` on mismatch.
+   * 4. Check if `newPassword == currentPassword` (via bcrypt.compare). Throw `BAD_USER_INPUT` if same.
+   * 5. Hash the new password with bcrypt (cost ≥ 12).
+   * 6. Update `UserEntity.passwordHash`.
+   * 7. Return `true` on success.
+   *
+   * @param userId - The authenticated user's UUID (from JWT subject).
+   * @param currentPassword - The user's current password for verification.
+   * @param newPassword - The desired new password (8–72 chars).
+   * @returns `true` on successful password change.
+   * @throws GraphQLError `BAD_USER_INPUT` if `newPassword` fails length validation.
+   * @throws GraphQLError `NOT_FOUND` if the user no longer exists.
+   * @throws GraphQLError `UNAUTHENTICATED` if `currentPassword` is incorrect.
+   * @throws GraphQLError `BAD_USER_INPUT` if `newPassword` is identical to `currentPassword`.
+   *
+   * Requirements: 13.12, 13.13, 13.14, 13.15, 13.16, 13.17, 13.18
+   */
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<boolean> {
+    // AI-generated: Req 13.15 — validate new password length BEFORE any DB access
+    if (
+      newPassword.length < MIN_PASSWORD_LENGTH ||
+      newPassword.length > MAX_PASSWORD_LENGTH
+    ) {
+      throw new GraphQLError(
+        `New password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`,
+        {
+          extensions: { code: 'BAD_USER_INPUT' },
+        },
+      );
+    }
+
+    // AI-generated: Req 13.18 — load user; throw NOT_FOUND if user no longer exists
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new GraphQLError('User not found.', {
+        extensions: { code: 'NOT_FOUND' },
+      });
+    }
+
+    // AI-generated: Req 13.14 — verify current password; throw UNAUTHENTICATED if incorrect
+    const currentPasswordMatches = await bcrypt.compare(
+      currentPassword,
+      user.passwordHash,
+    );
+    if (!currentPasswordMatches) {
+      throw new GraphQLError('Current password is incorrect.', {
+        extensions: { code: 'UNAUTHENTICATED' },
+      });
+    }
+
+    // AI-generated: Req 13.13 — reject if new password is same as current
+    const newPasswordSameAsCurrent = await bcrypt.compare(
+      newPassword,
+      user.passwordHash,
+    );
+    if (newPasswordSameAsCurrent) {
+      throw new GraphQLError(
+        'New password must be different from the current password.',
+        {
+          extensions: { code: 'BAD_USER_INPUT' },
+        },
+      );
+    }
+
+    // AI-generated: Req 13.12 — hash the new password and update
+    const newPasswordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    user.passwordHash = newPasswordHash;
+    await this.userRepository.save(user);
+
+    this.logger.log(`Password successfully changed for user ${userId}`);
+
+    return true;
+  }
 }

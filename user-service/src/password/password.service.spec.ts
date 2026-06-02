@@ -645,3 +645,331 @@ describe('PasswordService — Property 8: Password Reset Token Single-Use', () =
     60_000,
   );
 });
+
+// ── changePassword tests (Requirements 13.12–13.18) ──────────────────────────
+
+describe('PasswordService — changePassword', () => {
+  let service: PasswordService;
+
+  /** Mocked UserRepository */
+  let mockUserRepo: {
+    findOne: jest.Mock;
+    save: jest.Mock;
+  };
+
+  const userId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+
+  /**
+   * Builds a UserEntity-like object with a bcrypt hash of the given plaintext password.
+   */
+  async function makeUser(plainPassword: string): Promise<UserEntity> {
+    const user = new UserEntity();
+    user.id = userId;
+    user.username = 'testuser';
+    user.email = 'test@example.com';
+    user.passwordHash = await bcrypt.hash(plainPassword, 4); // low cost for test speed
+    user.bio = null;
+    user.avatarUrl = null;
+    user.createdAt = new Date('2024-01-01T00:00:00Z');
+    return user;
+  }
+
+  beforeEach(async () => {
+    mockUserRepo = {
+      findOne: jest.fn(),
+      save: jest.fn().mockImplementation(async (u: UserEntity) => u),
+    };
+
+    const mockTokenRepo = {
+      createQueryBuilder: jest.fn(),
+    };
+    const mockDataSource = {
+      transaction: jest.fn(),
+    };
+    const mockEmailService = {
+      sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+    };
+    const mockRedis = {
+      zremrangebyscore: jest.fn().mockResolvedValue(0),
+      zcard: jest.fn().mockResolvedValue(0),
+      zadd: jest.fn().mockResolvedValue(1),
+      expire: jest.fn().mockResolvedValue(1),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        PasswordService,
+        { provide: getRepositoryToken(UserEntity), useValue: mockUserRepo },
+        { provide: getRepositoryToken(ResetTokenEntity), useValue: mockTokenRepo },
+        { provide: REDIS_CLIENT, useValue: mockRedis },
+        { provide: EmailService, useValue: mockEmailService },
+        { provide: DataSource, useValue: mockDataSource },
+      ],
+    }).compile();
+
+    service = module.get<PasswordService>(PasswordService);
+  });
+
+  // ── Req 13.15: new password length validation BEFORE any DB access ─────────
+
+  describe('new password length validation — before any DB access (Req 13.15)', () => {
+    it('throws BAD_USER_INPUT for a new password shorter than 8 characters', async () => {
+      await expect(
+        service.changePassword(userId, 'CurrentPass1!', 'short'),
+      ).rejects.toMatchObject({
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    });
+
+    it('throws BAD_USER_INPUT for a new password longer than 72 characters', async () => {
+      const tooLong = 'A'.repeat(73);
+      await expect(
+        service.changePassword(userId, 'CurrentPass1!', tooLong),
+      ).rejects.toMatchObject({
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    });
+
+    it('does NOT query the user repository when new password is too short (Req 13.15)', async () => {
+      await expect(
+        service.changePassword(userId, 'CurrentPass1!', 'short'),
+      ).rejects.toThrow(GraphQLError);
+
+      expect(mockUserRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('does NOT query the user repository when new password is too long (Req 13.15)', async () => {
+      const tooLong = 'A'.repeat(73);
+      await expect(
+        service.changePassword(userId, 'CurrentPass1!', tooLong),
+      ).rejects.toThrow(GraphQLError);
+
+      expect(mockUserRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('accepts a new password of exactly 8 characters (minimum boundary)', async () => {
+      const user = await makeUser('OldPassword1!');
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      // Should NOT throw a length error — should proceed to password update
+      const result = await service.changePassword(userId, 'OldPassword1!', 'Abcdef1!');
+      expect(result).toBe(true);
+    });
+
+    it('accepts a new password of exactly 72 characters (maximum boundary)', async () => {
+      const user = await makeUser('OldPassword1!');
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      const password72 = 'A'.repeat(72);
+      // The 72-char new password differs from OldPassword1!, so it should succeed
+      const result = await service.changePassword(userId, 'OldPassword1!', password72);
+      expect(result).toBe(true);
+    });
+  });
+
+  // ── Req 13.18: NOT_FOUND when user doesn't exist ───────────────────────────
+
+  describe('user not found (Req 13.18)', () => {
+    it('throws NOT_FOUND when the user no longer exists in the database', async () => {
+      mockUserRepo.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.changePassword(userId, 'CurrentPass1!', 'NewPassword1!'),
+      ).rejects.toMatchObject({
+        extensions: { code: 'NOT_FOUND' },
+      });
+    });
+
+    it('does NOT attempt to save when user is not found (Req 13.18)', async () => {
+      mockUserRepo.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.changePassword(userId, 'CurrentPass1!', 'NewPassword1!'),
+      ).rejects.toThrow(GraphQLError);
+
+      expect(mockUserRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── Req 13.14: incorrect current password ─────────────────────────────────
+
+  describe('incorrect current password (Req 13.14)', () => {
+    it('throws UNAUTHENTICATED when current password is wrong', async () => {
+      const user = await makeUser('RealCurrentPass1!');
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      await expect(
+        service.changePassword(userId, 'WrongCurrentPass!', 'NewPassword1!'),
+      ).rejects.toMatchObject({
+        extensions: { code: 'UNAUTHENTICATED' },
+      });
+    });
+
+    it('does NOT update the password hash when current password is wrong (Req 13.14)', async () => {
+      const user = await makeUser('RealCurrentPass1!');
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      await expect(
+        service.changePassword(userId, 'WrongCurrentPass!', 'NewPassword1!'),
+      ).rejects.toThrow(GraphQLError);
+
+      expect(mockUserRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── Req 13.13: new password must differ from current ──────────────────────
+
+  describe('new password identical to current password (Req 13.13)', () => {
+    it('throws BAD_USER_INPUT when new password is identical to current', async () => {
+      const samePassword = 'SamePassword1!';
+      const user = await makeUser(samePassword);
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      await expect(
+        service.changePassword(userId, samePassword, samePassword),
+      ).rejects.toMatchObject({
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    });
+
+    it('does NOT update the password hash when new == current (Req 13.13)', async () => {
+      const samePassword = 'SamePassword1!';
+      const user = await makeUser(samePassword);
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      await expect(
+        service.changePassword(userId, samePassword, samePassword),
+      ).rejects.toThrow(GraphQLError);
+
+      expect(mockUserRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('error message indicates new password must differ from current', async () => {
+      const samePassword = 'SamePassword1!';
+      const user = await makeUser(samePassword);
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      let caught: GraphQLError | undefined;
+      try {
+        await service.changePassword(userId, samePassword, samePassword);
+      } catch (err) {
+        caught = err as GraphQLError;
+      }
+
+      expect(caught).toBeDefined();
+      expect(caught?.message).toMatch(/different from the current/i);
+    });
+  });
+
+  // ── Req 13.12: successful password change ────────────────────────────────
+
+  describe('successful password change (Req 13.12)', () => {
+    it('returns true on successful password change', async () => {
+      const user = await makeUser('CurrentPass1!');
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      const result = await service.changePassword(userId, 'CurrentPass1!', 'NewPassword1!');
+
+      expect(result).toBe(true);
+    });
+
+    it('calls userRepository.save with the updated entity', async () => {
+      const user = await makeUser('CurrentPass1!');
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      await service.changePassword(userId, 'CurrentPass1!', 'NewPassword1!');
+
+      expect(mockUserRepo.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('stores a bcrypt hash of the new password (not plaintext)', async () => {
+      const user = await makeUser('CurrentPass1!');
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      await service.changePassword(userId, 'CurrentPass1!', 'NewPassword1!');
+
+      const savedUser = mockUserRepo.save.mock.calls[0][0] as UserEntity;
+      expect(savedUser.passwordHash).toBeDefined();
+      expect(savedUser.passwordHash).toMatch(/^\$2b\$\d+\$/);
+      expect(savedUser.passwordHash).not.toBe('NewPassword1!');
+
+      const isMatch = await bcrypt.compare('NewPassword1!', savedUser.passwordHash);
+      expect(isMatch).toBe(true);
+    });
+
+    it('uses bcrypt cost factor ≥ 12 for the new password hash (Req 13.12)', async () => {
+      const user = await makeUser('CurrentPass1!');
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      await service.changePassword(userId, 'CurrentPass1!', 'NewPassword1!');
+
+      const savedUser = mockUserRepo.save.mock.calls[0][0] as UserEntity;
+      const costFactor = parseInt(savedUser.passwordHash.split('$')[2], 10);
+      expect(costFactor).toBeGreaterThanOrEqual(12);
+    });
+  });
+
+  // ── Req 13.17: user derived from JWT only ────────────────────────────────
+
+  describe('user derived from JWT only (Req 13.17)', () => {
+    it('queries the user repository using the userId from JWT (not an external argument)', async () => {
+      const user = await makeUser('CurrentPass1!');
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      await service.changePassword(userId, 'CurrentPass1!', 'NewPassword1!');
+
+      // The service should look up the user by the JWT-derived userId
+      expect(mockUserRepo.findOne).toHaveBeenCalledWith({ where: { id: userId } });
+    });
+  });
+
+  // ── Validation order (Req 13.15 before 13.18 before 13.14 before 13.13) ──
+
+  describe('validation order enforcement', () => {
+    it('validates new password length BEFORE checking if user exists (Req 13.15)', async () => {
+      // User does not exist, but short password should be caught first
+      mockUserRepo.findOne.mockResolvedValue(null);
+
+      let caughtError: GraphQLError | undefined;
+      try {
+        await service.changePassword(userId, 'CurrentPass1!', 'short');
+      } catch (err) {
+        caughtError = err as GraphQLError;
+      }
+
+      // BAD_USER_INPUT (length) must be thrown, NOT NOT_FOUND
+      expect(caughtError?.extensions?.['code']).toBe('BAD_USER_INPUT');
+      // User lookup should NOT have been called
+      expect(mockUserRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('checks user existence BEFORE verifying current password (Req 13.18)', async () => {
+      // User doesn't exist — should throw NOT_FOUND, not UNAUTHENTICATED
+      mockUserRepo.findOne.mockResolvedValue(null);
+
+      let caughtError: GraphQLError | undefined;
+      try {
+        await service.changePassword(userId, 'WrongPass!', 'NewPassword1!');
+      } catch (err) {
+        caughtError = err as GraphQLError;
+      }
+
+      expect(caughtError?.extensions?.['code']).toBe('NOT_FOUND');
+    });
+
+    it('verifies current password BEFORE checking if new == current (Req 13.14 before 13.13)', async () => {
+      const user = await makeUser('RealCurrentPass1!');
+      mockUserRepo.findOne.mockResolvedValue(user);
+
+      // Wrong current password provided; even if new == current, UNAUTHENTICATED wins
+      let caughtError: GraphQLError | undefined;
+      try {
+        await service.changePassword(userId, 'WrongCurrentPass!', 'WrongCurrentPass!');
+      } catch (err) {
+        caughtError = err as GraphQLError;
+      }
+
+      expect(caughtError?.extensions?.['code']).toBe('UNAUTHENTICATED');
+    });
+  });
+});
