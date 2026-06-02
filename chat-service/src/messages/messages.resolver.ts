@@ -1,5 +1,5 @@
-// AI-generated: MessagesResolver exposing the sendMessage GraphQL mutation
-import { Resolver, Mutation, Args } from '@nestjs/graphql';
+// AI-generated: MessagesResolver exposing the sendMessage GraphQL mutation and messageHistory query
+import { Resolver, Mutation, Query, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -7,15 +7,41 @@ import { JwtPayload } from '@real-time-chat/shared';
 import { MessagesService } from './messages.service';
 import { Message } from './models/message.model';
 import { SendMessageInput } from './dto/send-message.input';
+import { MessageHistoryArgs } from './dto/message-history.args';
 
 /**
- * MessagesResolver exposes GraphQL mutations for message operations.
+ * MessagesResolver exposes GraphQL mutations and queries for message operations.
  *
- * Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 6.5, 6.7, 8.2
+ * Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 6.5, 6.7, 7.1, 7.2, 7.3, 7.4, 7.5, 8.2
  */
 @Resolver(() => Message)
 export class MessagesResolver {
   constructor(private readonly messagesService: MessagesService) {}
+
+  /**
+   * Retrieves message history for a chat room with cursor pagination.
+   *
+   * The authenticated user must be a member of the target room.
+   * Messages are returned ordered by sequence_number ASC.
+   * Default limit is 100; accepts limit in [1, 100].
+   * The `before` cursor filters to messages with sequence_number < before.
+   *
+   * @param user - The authenticated user extracted from the JWT.
+   * @param args - Query arguments: roomId, optional limit, optional before cursor.
+   * @returns Array of messages ordered by sequence_number ASC.
+   *
+   * Requirements: 7.1, 7.2, 7.3, 7.4, 7.5
+   */
+  @Query(() => [Message], {
+    description: 'Retrieve message history for a chat room with cursor pagination.',
+  })
+  @UseGuards(JwtAuthGuard)
+  async messageHistory(
+    @CurrentUser() user: JwtPayload,
+    @Args() args: MessageHistoryArgs,
+  ): Promise<Message[]> {
+    return this.messagesService.getMessageHistory(user.sub, args);
+  }
 
   /**
    * Sends a message to a chat room.

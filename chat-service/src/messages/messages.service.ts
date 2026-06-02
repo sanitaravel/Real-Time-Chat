@@ -1,8 +1,8 @@
 // AI-generated: MessagesService implementing sendMessage with atomic sequence number assignment and Redis Pub/Sub
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
 import Redis from 'ioredis';
 import {
   REDIS_CHAT_ROOM_CHANNEL_PREFIX,
@@ -13,6 +13,7 @@ import { MessageEntity } from './entities/message.entity';
 import { RoomSequenceEntity } from './entities/room-sequence.entity';
 import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
 import { SendMessageInput } from './dto/send-message.input';
+import { MessageHistoryArgs } from './dto/message-history.args';
 import { Message } from './models/message.model';
 
 /**
@@ -36,6 +37,8 @@ export class MessagesService {
   constructor(
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    @InjectRepository(MessageEntity)
+    private readonly messageRepository: Repository<MessageEntity>,
     @Inject(REDIS_CLIENT)
     private readonly redisClient: Redis,
   ) {}
@@ -146,6 +149,48 @@ export class MessagesService {
 
     // Step 4: Return the message model
     return this.toModel(savedMessage);
+  }
+
+  /**
+   * Retrieves message history for a chat room with cursor pagination.
+   *
+   * @param userId - UUID of the authenticated user requesting history.
+   * @param args - Query arguments: roomId, optional limit (1–100, default 100), optional before cursor.
+   * @returns Messages ordered by sequence_number ASC, filtered by the before cursor if provided.
+   * @throws GraphQLError with FORBIDDEN if the user is not a room member.
+   *
+   * Requirements: 7.1, 7.2, 7.3, 7.4, 7.5
+   */
+  async getMessageHistory(userId: string, args: MessageHistoryArgs): Promise<Message[]> {
+    const { roomId, limit, before } = args;
+    const effectiveLimit = limit ?? 100;
+
+    // Step 1: Verify the user is a member of the room (Req 7.5)
+    const membershipRepo = this.dataSource.getRepository(RoomMembershipEntity);
+    const membership = await membershipRepo.findOne({
+      where: { roomId, userId },
+    });
+
+    if (!membership) {
+      throw new GraphQLError('You are not a member of this room', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    // Step 2: Build the query with optional before cursor (Req 7.4)
+    const queryBuilder = this.messageRepository
+      .createQueryBuilder('message')
+      .where('message.room_id = :roomId', { roomId })
+      .orderBy('message.sequence_number', 'ASC')
+      .take(effectiveLimit);
+
+    if (before !== undefined && before !== null) {
+      queryBuilder.andWhere('message.sequence_number < :before', { before });
+    }
+
+    // Step 3: Execute and return mapped models (Req 7.1)
+    const entities = await queryBuilder.getMany();
+    return entities.map((entity) => this.toModel(entity));
   }
 
   /**

@@ -140,7 +140,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - **Validates: Requirements 14.6, 14.8**
     - After any user deletion, that user does not appear in any room membership; their messages remain with sender set to tombstone sentinel
 
-- [ ] 11. Implement Chat Service — MessagesModule (send + history)
+- [x] 11. Implement Chat Service — MessagesModule (send + history)
   - [x] 11.1 Implement `sendMessage` mutation with atomic sequence number assignment
     - Validate text (non-empty, not whitespace-only, ≤ 4000 chars)
     - Wrap in a PostgreSQL transaction: `SELECT seq FROM room_sequences WHERE room_id = $1 FOR UPDATE` → increment → `INSERT INTO messages`
@@ -155,7 +155,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - **Property 5: Invalid Message Text Rejection**
     - **Validates: Requirements 5.4**
     - Any empty, whitespace-only, or >4000-char string is rejected with a validation error and no message record is created
-  - [ ] 11.4 Implement `messageHistory` query with cursor pagination
+  - [x] 11.4 Implement `messageHistory` query with cursor pagination
     - Require valid JWT and room membership; return messages ordered by `sequence_number` ASC
     - Default limit 100; accept `limit` in [1, 100]; reject limit outside range with validation error
     - Apply `before` cursor: return only messages with `sequence_number < before`

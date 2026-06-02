@@ -1,10 +1,12 @@
 // AI-generated: Unit tests for MessagesService.sendMessage
 import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { GraphQLError } from 'graphql';
 import * as fc from 'fast-check';
 import { it as fcIt } from '@fast-check/jest';
 import { MessagesService } from './messages.service';
+import { MessageEntity } from './entities/message.entity';
 import { REDIS_CLIENT } from '../auth/redis.provider';
 
 describe('MessagesService', () => {
@@ -13,6 +15,7 @@ describe('MessagesService', () => {
   let mockRedisClient: { publish: jest.Mock };
   let mockManager: Record<string, jest.Mock>;
   let mockMembershipRepo: { findOne: jest.Mock };
+  let mockMessageRepo: { createQueryBuilder: jest.Mock };
 
   beforeEach(async () => {
     mockMembershipRepo = {
@@ -34,10 +37,15 @@ describe('MessagesService', () => {
       publish: jest.fn(),
     };
 
+    mockMessageRepo = {
+      createQueryBuilder: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MessagesService,
         { provide: DataSource, useValue: mockDataSource },
+        { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
         { provide: REDIS_CLIENT, useValue: mockRedisClient },
       ],
     }).compile();
@@ -257,6 +265,114 @@ describe('MessagesService', () => {
       }
     });
   });
+
+  describe('getMessageHistory', () => {
+    it('throws FORBIDDEN if user is not a room member', async () => {
+      mockMembershipRepo.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.getMessageHistory(senderId, { roomId: validInput.roomId }),
+      ).rejects.toThrow(GraphQLError);
+
+      try {
+        await service.getMessageHistory(senderId, { roomId: validInput.roomId });
+      } catch (error) {
+        expect(error).toBeInstanceOf(GraphQLError);
+        expect((error as GraphQLError).extensions?.['code']).toBe('FORBIDDEN');
+      }
+    });
+
+    it('returns messages ordered by sequence_number ASC with default limit 100', async () => {
+      mockMembershipRepo.findOne.mockResolvedValue({
+        roomId: validInput.roomId,
+        userId: senderId,
+      });
+
+      const mockEntities = [
+        { id: 'msg-1', roomId: validInput.roomId, senderId, text: 'Hello', sequenceNumber: '1', createdAt: new Date('2024-01-01T00:00:00Z') },
+        { id: 'msg-2', roomId: validInput.roomId, senderId, text: 'World', sequenceNumber: '2', createdAt: new Date('2024-01-01T00:01:00Z') },
+      ];
+
+      const mockGetMany = jest.fn().mockResolvedValue(mockEntities);
+      const mockTake = jest.fn().mockReturnValue({ andWhere: jest.fn(), getMany: mockGetMany });
+      const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
+      const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
+
+      mockMessageRepo.createQueryBuilder.mockReturnValue({
+        where: mockWhere,
+      });
+
+      const result = await service.getMessageHistory(senderId, { roomId: validInput.roomId });
+
+      expect(result).toHaveLength(2);
+      expect(result[0].sequenceNumber).toBe(1);
+      expect(result[1].sequenceNumber).toBe(2);
+      expect(result[0].text).toBe('Hello');
+      expect(result[1].text).toBe('World');
+      // Default limit = 100
+      expect(mockTake).toHaveBeenCalledWith(100);
+    });
+
+    it('applies the provided limit parameter', async () => {
+      mockMembershipRepo.findOne.mockResolvedValue({
+        roomId: validInput.roomId,
+        userId: senderId,
+      });
+
+      const mockEntities = [
+        { id: 'msg-1', roomId: validInput.roomId, senderId, text: 'Hello', sequenceNumber: '1', createdAt: new Date('2024-01-01T00:00:00Z') },
+      ];
+
+      const mockGetMany = jest.fn().mockResolvedValue(mockEntities);
+      const mockTake = jest.fn().mockReturnValue({ andWhere: jest.fn(), getMany: mockGetMany });
+      const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
+      const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
+
+      mockMessageRepo.createQueryBuilder.mockReturnValue({
+        where: mockWhere,
+      });
+
+      const result = await service.getMessageHistory(senderId, {
+        roomId: validInput.roomId,
+        limit: 50,
+      });
+
+      expect(result).toHaveLength(1);
+      expect(mockTake).toHaveBeenCalledWith(50);
+    });
+
+    it('applies the before cursor to filter messages', async () => {
+      mockMembershipRepo.findOne.mockResolvedValue({
+        roomId: validInput.roomId,
+        userId: senderId,
+      });
+
+      const mockEntities = [
+        { id: 'msg-1', roomId: validInput.roomId, senderId, text: 'Hello', sequenceNumber: '1', createdAt: new Date('2024-01-01T00:00:00Z') },
+      ];
+
+      const mockGetMany = jest.fn().mockResolvedValue(mockEntities);
+      const mockAndWhere = jest.fn().mockReturnValue({ getMany: mockGetMany });
+      const mockTake = jest.fn().mockReturnValue({ andWhere: mockAndWhere, getMany: mockGetMany });
+      const mockOrderBy = jest.fn().mockReturnValue({ take: mockTake });
+      const mockWhere = jest.fn().mockReturnValue({ orderBy: mockOrderBy });
+
+      mockMessageRepo.createQueryBuilder.mockReturnValue({
+        where: mockWhere,
+      });
+
+      const result = await service.getMessageHistory(senderId, {
+        roomId: validInput.roomId,
+        before: 5,
+      });
+
+      expect(result).toHaveLength(1);
+      expect(mockAndWhere).toHaveBeenCalledWith(
+        'message.sequence_number < :before',
+        { before: 5 },
+      );
+    });
+  });
 });
 
 
@@ -296,10 +412,15 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
       publish: jest.fn(),
     };
 
+    const mockMessageRepo = {
+      createQueryBuilder: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MessagesService,
         { provide: DataSource, useValue: mockDataSource },
+        { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
         { provide: REDIS_CLIENT, useValue: mockRedisClient },
       ],
     }).compile();
@@ -571,10 +692,15 @@ describe('Property 5: Invalid Message Text Rejection', () => {
         publish: jest.fn(),
       };
 
+      const mockMessageRepo = {
+        createQueryBuilder: jest.fn(),
+      };
+
       const module: TestingModule = await Test.createTestingModule({
         providers: [
           MessagesService,
           { provide: DataSource, useValue: mockDataSource },
+          { provide: getRepositoryToken(MessageEntity), useValue: mockMessageRepo },
           { provide: REDIS_CLIENT, useValue: mockRedisClient },
         ],
       }).compile();
@@ -624,5 +750,87 @@ describe('Property 5: Invalid Message Text Rejection', () => {
   // Reset global config after this describe block
   afterAll(() => {
     fc.configureGlobal({});
+  });
+});
+
+// AI-generated: Unit tests for MessageHistoryArgs DTO validation
+// Validates: Requirements 7.3
+
+import { MessageHistoryArgs } from './dto/message-history.args';
+
+describe('MessageHistoryArgs validation', () => {
+  const toArgs = (raw: Record<string, unknown>): MessageHistoryArgs =>
+    plainToInstance(MessageHistoryArgs, raw);
+
+  const validRoomId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+
+  it('accepts valid args with no limit and no before', async () => {
+    const args = toArgs({ roomId: validRoomId });
+    const errors = await validate(args);
+    expect(errors).toHaveLength(0);
+  });
+
+  it('accepts limit = 1 (lower bound)', async () => {
+    const args = toArgs({ roomId: validRoomId, limit: 1 });
+    const errors = await validate(args);
+    expect(errors).toHaveLength(0);
+  });
+
+  it('accepts limit = 100 (upper bound)', async () => {
+    const args = toArgs({ roomId: validRoomId, limit: 100 });
+    const errors = await validate(args);
+    expect(errors).toHaveLength(0);
+  });
+
+  it('accepts limit = 50 (mid-range)', async () => {
+    const args = toArgs({ roomId: validRoomId, limit: 50 });
+    const errors = await validate(args);
+    expect(errors).toHaveLength(0);
+  });
+
+  it('rejects limit = 0 (below range)', async () => {
+    const args = toArgs({ roomId: validRoomId, limit: 0 });
+    const errors = await validate(args);
+    expect(errors.length).toBeGreaterThan(0);
+    const limitErrors = errors.filter((e) => e.property === 'limit');
+    expect(limitErrors.length).toBeGreaterThan(0);
+  });
+
+  it('rejects limit = -1 (negative)', async () => {
+    const args = toArgs({ roomId: validRoomId, limit: -1 });
+    const errors = await validate(args);
+    expect(errors.length).toBeGreaterThan(0);
+    const limitErrors = errors.filter((e) => e.property === 'limit');
+    expect(limitErrors.length).toBeGreaterThan(0);
+  });
+
+  it('rejects limit = 101 (above range)', async () => {
+    const args = toArgs({ roomId: validRoomId, limit: 101 });
+    const errors = await validate(args);
+    expect(errors.length).toBeGreaterThan(0);
+    const limitErrors = errors.filter((e) => e.property === 'limit');
+    expect(limitErrors.length).toBeGreaterThan(0);
+  });
+
+  it('rejects limit = 500 (well above range)', async () => {
+    const args = toArgs({ roomId: validRoomId, limit: 500 });
+    const errors = await validate(args);
+    expect(errors.length).toBeGreaterThan(0);
+    const limitErrors = errors.filter((e) => e.property === 'limit');
+    expect(limitErrors.length).toBeGreaterThan(0);
+  });
+
+  it('accepts a valid before cursor', async () => {
+    const args = toArgs({ roomId: validRoomId, before: 10 });
+    const errors = await validate(args);
+    expect(errors).toHaveLength(0);
+  });
+
+  it('rejects an invalid roomId', async () => {
+    const args = toArgs({ roomId: 'not-a-uuid' });
+    const errors = await validate(args);
+    expect(errors.length).toBeGreaterThan(0);
+    const roomIdErrors = errors.filter((e) => e.property === 'roomId');
+    expect(roomIdErrors.length).toBeGreaterThan(0);
   });
 });
