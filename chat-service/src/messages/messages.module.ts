@@ -1,4 +1,4 @@
-// AI-generated: MessagesModule wiring TypeORM entities, MessagesService, and MessagesResolver
+// AI-generated: MessagesModule wiring TypeORM entities, MessagesService, MessagesResolver, and MessageSerializer
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MessageEntity } from './entities/message.entity';
@@ -6,6 +6,7 @@ import { RoomSequenceEntity } from './entities/room-sequence.entity';
 import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
 import { MessagesService } from './messages.service';
 import { MessagesResolver } from './messages.resolver';
+import { MessageSerializer } from './message.serializer';
 import { AuthModule } from '../auth/auth.module';
 
 /**
@@ -15,9 +16,10 @@ import { AuthModule } from '../auth/auth.module';
  * - TypeORM repositories for `MessageEntity`, `RoomSequenceEntity`, and `RoomMembershipEntity`
  * - `MessagesService` — business logic for sending messages with atomic sequence numbers
  * - `MessagesResolver` — GraphQL resolver exposing the `sendMessage` mutation
+ * - `MessageSerializer` — serializer for converting `MessageEntity` to/from `BrokerMessageEvent` JSON
  * - `AuthModule` — provides `JwtAuthGuard` and Redis client for Pub/Sub publishing
  *
- * Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 6.5, 6.7, 8.2
+ * Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 6.1, 6.5, 6.7, 8.2
  */
 @Module({
   imports: [
@@ -28,7 +30,7 @@ import { AuthModule } from '../auth/auth.module';
     ]),
     AuthModule,
   ],
-  providers: [MessagesService, MessagesResolver],
-  exports: [MessagesService],
+  providers: [MessagesService, MessagesResolver, MessageSerializer],
+  exports: [MessagesService, MessageSerializer],
 })
 export class MessagesModule {}

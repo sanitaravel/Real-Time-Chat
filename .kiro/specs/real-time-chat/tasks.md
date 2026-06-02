@@ -170,7 +170,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - For any room and any `before` cursor, every returned message has sequence_number strictly less than the cursor
 
 - [ ] 12. Implement Chat Service — message serializer and BrokerModule
-  - [ ] 12.1 Implement `MessageSerializer` (serialize/deserialize `BrokerMessageEvent`)
+  - [x] 12.1 Implement `MessageSerializer` (serialize/deserialize `BrokerMessageEvent`)
     - Serialize `MessageEntity` → `BrokerMessageEvent` JSON; deserialize back to typed object
     - _Requirements: 6.1, 6.5_
   - [ ]* 12.2 Write property test for message serialization round-trip (Property 2)
