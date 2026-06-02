@@ -7,8 +7,9 @@ import {
 } from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { JwtService } from '@nestjs/jwt';
-import { GraphQLError } from 'graphql';
 import { JwtPayload } from '@real-time-chat/shared';
+import { GraphQLError } from 'graphql';
+
 import { DenylistService } from '../auth/denylist.service';
 
 /**

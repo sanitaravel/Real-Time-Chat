@@ -1,6 +1,7 @@
 // AI-generated: MessageSerializer for converting MessageEntity to/from BrokerMessageEvent JSON
 import { Injectable } from '@nestjs/common';
 import { BrokerMessageEvent } from '@real-time-chat/shared';
+
 import { MessageEntity } from './entities/message.entity';
 
 /**

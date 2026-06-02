@@ -6,16 +6,17 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { GraphQLError } from 'graphql';
-import Redis from 'ioredis';
 import {
   BrokerMessageEvent,
   REDIS_CHAT_ROOM_CHANNEL_PREFIX,
   REDIS_USER_MEMBERSHIPS_CHANNEL_PREFIX,
   REDIS_USER_DELETED_CHANNEL_PREFIX,
 } from '@real-time-chat/shared';
+import { GraphQLError } from 'graphql';
+import Redis from 'ioredis';
+
 import { MessageSerializer } from '../messages/message.serializer';
-import { REDIS_PUB_CLIENT, REDIS_SUB_CLIENT } from './redis-pubsub.provider';
+
 import {
   BROKER_MESSAGE_RECEIVED,
   BROKER_MEMBERSHIP_CHANGED,
@@ -24,6 +25,7 @@ import {
   BrokerMembershipChangedPayload,
   BrokerUserDeletedPayload,
 } from './broker.events';
+import { REDIS_PUB_CLIENT, REDIS_SUB_CLIENT } from './redis-pubsub.provider';
 
 /**
  * BrokerService manages Redis Pub/Sub for cross-instance real-time message delivery.

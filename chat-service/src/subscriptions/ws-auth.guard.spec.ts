@@ -1,12 +1,14 @@
 // AI-generated: Unit tests for WsAuthGuard
-import { Test, TestingModule } from '@nestjs/testing';
 import { ExecutionContext } from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { JwtService } from '@nestjs/jwt';
-import { GraphQLError } from 'graphql';
-import { WsAuthGuard } from './ws-auth.guard';
-import { DenylistService } from '../auth/denylist.service';
+import { Test, TestingModule } from '@nestjs/testing';
 import { JwtPayload } from '@real-time-chat/shared';
+import { GraphQLError } from 'graphql';
+
+import { DenylistService } from '../auth/denylist.service';
+
+import { WsAuthGuard } from './ws-auth.guard';
 
 jest.mock('@nestjs/graphql', () => ({
   GqlExecutionContext: {

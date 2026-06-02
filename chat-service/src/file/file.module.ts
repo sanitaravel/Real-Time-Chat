@@ -1,6 +1,7 @@
 // AI-generated: FileModule — provides and exports FileService for room avatar storage
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+
 import { FileService } from './file.service';
 
 /**

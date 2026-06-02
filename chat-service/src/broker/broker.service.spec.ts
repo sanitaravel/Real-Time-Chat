@@ -1,16 +1,19 @@
 // AI-generated: Unit tests for BrokerService (Redis Pub/Sub publisher and subscriber)
-import { Test, TestingModule } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Test, TestingModule } from '@nestjs/testing';
+import { BrokerMessageEvent } from '@real-time-chat/shared';
 import { GraphQLError } from 'graphql';
-import { BrokerService } from './broker.service';
+
 import { MessageSerializer } from '../messages/message.serializer';
-import { REDIS_PUB_CLIENT, REDIS_SUB_CLIENT } from './redis-pubsub.provider';
+
 import {
   BROKER_MESSAGE_RECEIVED,
   BROKER_MEMBERSHIP_CHANGED,
   BROKER_USER_DELETED,
 } from './broker.events';
-import { BrokerMessageEvent } from '@real-time-chat/shared';
+import { BrokerService } from './broker.service';
+import { REDIS_PUB_CLIENT, REDIS_SUB_CLIENT } from './redis-pubsub.provider';
+
 
 describe('BrokerService', () => {
   let service: BrokerService;

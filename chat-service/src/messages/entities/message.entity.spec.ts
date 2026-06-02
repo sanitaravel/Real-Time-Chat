@@ -1,5 +1,6 @@
 // AI-generated: unit tests for MessageEntity unique constraint on (room_id, sequence_number)
 import { getMetadataArgsStorage, Repository } from 'typeorm';
+
 import { MessageEntity } from './message.entity';
 
 /**

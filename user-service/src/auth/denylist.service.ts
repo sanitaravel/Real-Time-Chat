@@ -1,7 +1,8 @@
 // AI-generated: Redis-backed token denylist service for deleted user IDs
 import { Injectable, Inject, Logger } from '@nestjs/common';
-import Redis from 'ioredis';
 import { REDIS_DENYLIST_PREFIX } from '@real-time-chat/shared';
+import Redis from 'ioredis';
+
 import { REDIS_CLIENT } from './redis.provider';
 
 /**

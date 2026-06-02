@@ -1,9 +1,10 @@
 // AI-generated: Passport JWT strategy that validates HS256 tokens and checks the Redis denylist
 import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
-import { PassportStrategy } from '@nestjs/passport';
 import { ConfigService } from '@nestjs/config';
-import { ExtractJwt, Strategy } from 'passport-jwt';
+import { PassportStrategy } from '@nestjs/passport';
 import { JwtPayload } from '@real-time-chat/shared';
+import { ExtractJwt, Strategy } from 'passport-jwt';
+
 import { DenylistService } from './denylist.service';
 
 /**

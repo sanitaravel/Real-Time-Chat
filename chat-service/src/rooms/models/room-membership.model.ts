@@ -1,5 +1,6 @@
 // AI-generated: RoomMembership GraphQL ObjectType for role management mutation responses
 import { ObjectType, Field, ID, registerEnumType } from '@nestjs/graphql';
+
 import { RoomRole } from '../entities/room-membership.entity';
 
 // Register the RoomRole enum with GraphQL so it can be used in ObjectTypes and InputTypes

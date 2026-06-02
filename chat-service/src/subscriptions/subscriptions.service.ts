@@ -2,9 +2,9 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
 import { BrokerMessageEvent } from '@real-time-chat/shared';
-import { BrokerService } from '../broker/broker.service';
+import { DataSource } from 'typeorm';
+
 import {
   BROKER_MESSAGE_RECEIVED,
   BROKER_MEMBERSHIP_CHANGED,
@@ -15,8 +15,9 @@ import {
   BrokerUserDeletedPayload,
   BrokerMemberRemovedPayload,
 } from '../broker/broker.events';
-import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
+import { BrokerService } from '../broker/broker.service';
 import { Message } from '../messages/models/message.model';
+import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
 
 /**
  * Represents a connected subscriber with their active room subscriptions.
@@ -273,7 +274,7 @@ export class SubscriptionsService implements OnModuleDestroy {
     // Remove the room from all active connections for this user
     for (const connectionId of userConns) {
       const state = this.subscribers.get(connectionId);
-      if (state && state.roomIds.has(roomId)) {
+      if (state?.roomIds.has(roomId)) {
         state.roomIds.delete(roomId);
         this.removeRoomSubscription(connectionId, roomId);
       }

@@ -21,7 +21,12 @@ export default [
     languageOptions: {
       parser: tsParser,
       parserOptions: {
-        project: true,
+        project: [
+          './tsconfig.json',
+          './shared/tsconfig.json',
+          './user-service/tsconfig.eslint.json',
+          './chat-service/tsconfig.eslint.json',
+        ],
         tsconfigRootDir: import.meta.dirname,
       },
     },

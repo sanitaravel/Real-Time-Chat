@@ -1,12 +1,14 @@
 // AI-generated: UsersModule — registers UserEntity, UsersService, UsersResolver, RoomOwnershipService, and FileModule
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { UserEntity } from './entities/user.entity';
-import { UsersService } from './users.service';
-import { UsersResolver } from './users.resolver';
-import { RoomOwnershipService } from './room-ownership.service';
+
 import { AuthModule } from '../auth/auth.module';
 import { FileModule } from '../file/file.module';
+
+import { UserEntity } from './entities/user.entity';
+import { RoomOwnershipService } from './room-ownership.service';
+import { UsersResolver } from './users.resolver';
+import { UsersService } from './users.service';
 
 /**
  * UsersModule manages user registration, authentication, CRUD operations,

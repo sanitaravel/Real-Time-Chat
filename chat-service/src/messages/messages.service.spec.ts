@@ -1,14 +1,20 @@
 // AI-generated: Unit tests for MessagesService.sendMessage
+import { it as fcIt } from '@fast-check/jest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
-import { GraphQLError } from 'graphql';
+import { MAX_MESSAGE_LENGTH } from '@real-time-chat/shared';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import * as fc from 'fast-check';
-import { it as fcIt } from '@fast-check/jest';
-import { MessagesService } from './messages.service';
-import { MessageEntity } from './entities/message.entity';
+import { GraphQLError } from 'graphql';
+import { DataSource } from 'typeorm';
+
 import { BrokerService } from '../broker/broker.service';
 
+import { MessageHistoryArgs } from './dto/message-history.args';
+import { SendMessageInput } from './dto/send-message.input';
+import { MessageEntity } from './entities/message.entity';
+import { MessagesService } from './messages.service';
 describe('MessagesService', () => {
   let service: MessagesService;
   let mockDataSource: Partial<DataSource>;
@@ -553,11 +559,6 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
 // Feature: real-time-chat, Property 5: Invalid Message Text Rejection
 // Validates: Requirements 5.4
 
-import { validate } from 'class-validator';
-import { plainToInstance } from 'class-transformer';
-import { SendMessageInput } from './dto/send-message.input';
-import { MAX_MESSAGE_LENGTH } from '@real-time-chat/shared';
-
 describe('Property 5: Invalid Message Text Rejection', () => {
   /**
    * For any string that is either empty, composed entirely of whitespace
@@ -712,8 +713,6 @@ describe('Property 5: Invalid Message Text Rejection', () => {
 
 // AI-generated: Unit tests for MessageHistoryArgs DTO validation
 // Validates: Requirements 7.3
-
-import { MessageHistoryArgs } from './dto/message-history.args';
 
 describe('MessageHistoryArgs validation', () => {
   const toArgs = (raw: Record<string, unknown>): MessageHistoryArgs =>

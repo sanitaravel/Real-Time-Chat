@@ -5,16 +5,18 @@
 import 'reflect-metadata';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import * as fc from 'fast-check';
 import { GraphQLError } from 'graphql';
 import { SelectQueryBuilder } from 'typeorm';
-import * as fc from 'fast-check';
-import { UsersService } from './users.service';
-import { UserEntity } from './entities/user.entity';
+
 import { AuthService } from '../auth/auth.service';
-import { FileService } from '../file/file.service';
-import { RoomOwnershipService } from './room-ownership.service';
-import { DeleteAccountInput } from './dto/delete-account.input';
 import { REDIS_CLIENT } from '../auth/redis.provider';
+import { FileService } from '../file/file.service';
+
+import { DeleteAccountInput } from './dto/delete-account.input';
+import { UserEntity } from './entities/user.entity';
+import { RoomOwnershipService } from './room-ownership.service';
+import { UsersService } from './users.service';
 
 // Mock bcrypt at the module level to avoid expensive crypto in property tests.
 // The property tests focus on ownership gating logic, not password hashing.

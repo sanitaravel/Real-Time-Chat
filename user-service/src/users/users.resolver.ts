@@ -1,17 +1,21 @@
 // AI-generated: UsersResolver — GraphQL mutations for register, login, updateProfile, deleteAccount; queries for user profile
-import { Resolver, Mutation, Query, Args } from '@nestjs/graphql';
 import { UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
-import { UsersService } from './users.service';
-import { AuthPayload } from './models/auth-payload.model';
-import { UserModel } from './models/user.model';
-import { DeleteAccountResult } from './models/delete-account-result.model';
-import { RegisterInput } from './dto/register.input';
-import { LoginInput } from './dto/login.input';
-import { UpdateProfileInput } from './dto/update-profile.input';
-import { DeleteAccountInput } from './dto/delete-account.input';
-import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
-import { CurrentUser } from '../auth/current-user.decorator';
+import { Resolver, Mutation, Query, Args } from '@nestjs/graphql';
 import { JwtPayload } from '@real-time-chat/shared';
+
+import { CurrentUser } from '../auth/current-user.decorator';
+import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
+
+import { DeleteAccountInput } from './dto/delete-account.input';
+import { LoginInput } from './dto/login.input';
+import { RegisterInput } from './dto/register.input';
+import { UpdateProfileInput } from './dto/update-profile.input';
+import { AuthPayload } from './models/auth-payload.model';
+import { DeleteAccountResult } from './models/delete-account-result.model';
+import { UserModel } from './models/user.model';
+import { UsersService } from './users.service';
+
+
 
 /**
  * UsersResolver exposes the `register`, `login`, and `updateProfile` GraphQL mutations,

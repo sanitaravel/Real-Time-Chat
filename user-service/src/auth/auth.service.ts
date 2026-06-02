@@ -1,8 +1,8 @@
 // AI-generated: AuthService — JWT issuance and denylist delegation
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { JwtPayload } from '@real-time-chat/shared';
-import { JWT_EXPIRY_SECONDS } from '@real-time-chat/shared';
+import { JwtPayload , JWT_EXPIRY_SECONDS } from '@real-time-chat/shared';
+
 import { DenylistService } from './denylist.service';
 
 /**

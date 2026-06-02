@@ -1,15 +1,19 @@
 // AI-generated: PasswordService — handles password-reset token lifecycle with rate limiting and single-use confirmation
+import * as crypto from 'crypto';
+
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
-import { GraphQLError } from 'graphql';
-import * as crypto from 'crypto';
 import * as bcrypt from 'bcrypt';
-import { ResetTokenEntity } from './entities/reset-token.entity';
-import { UserEntity } from '../users/entities/user.entity';
-import { EmailService } from '../email/email.service';
-import { REDIS_CLIENT } from '../auth/redis.provider';
+import { GraphQLError } from 'graphql';
 import Redis from 'ioredis';
+import { Repository, DataSource } from 'typeorm';
+
+import { REDIS_CLIENT } from '../auth/redis.provider';
+import { EmailService } from '../email/email.service';
+import { UserEntity } from '../users/entities/user.entity';
+
+import { ResetTokenEntity } from './entities/reset-token.entity';
+
 
 /** bcrypt cost factor for reset-token hashes — must be ≥ 12 per security guidelines. */
 const BCRYPT_ROUNDS = 12;

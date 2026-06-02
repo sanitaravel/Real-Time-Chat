@@ -1,4 +1,9 @@
 // AI-generated: FileService — local filesystem avatar storage with MIME/size validation and cleanup on failure
+import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
+import { pipeline } from 'stream/promises';
+
 import {
   Injectable,
   BadRequestException,
@@ -6,11 +11,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+
 import { FileUpload } from './file-upload.interface';
-import * as fs from 'fs';
-import * as path from 'path';
-import * as crypto from 'crypto';
-import { pipeline } from 'stream/promises';
 
 /** Maximum allowed avatar file size: 5 MB. */
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;

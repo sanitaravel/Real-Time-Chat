@@ -1,12 +1,14 @@
 // AI-generated: PasswordModule — registers PasswordService, PasswordResolver, EmailModule, and required entities
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ResetTokenEntity } from './entities/reset-token.entity';
-import { PasswordService } from './password.service';
-import { PasswordResolver } from './password.resolver';
+
+import { AuthModule } from '../auth/auth.module';
 import { EmailModule } from '../email/email.module';
 import { UsersModule } from '../users/users.module';
-import { AuthModule } from '../auth/auth.module';
+
+import { ResetTokenEntity } from './entities/reset-token.entity';
+import { PasswordResolver } from './password.resolver';
+import { PasswordService } from './password.service';
 
 /**
  * PasswordModule manages password-reset operations.

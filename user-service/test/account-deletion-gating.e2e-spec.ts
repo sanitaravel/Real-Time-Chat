@@ -1,5 +1,5 @@
 // AI-generated: Integration tests for account deletion with ownership gating using real PostgreSQL via testcontainers
-import { Test, TestingModule } from '@nestjs/testing';
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import {
   INestApplication,
   ValidationPipe,
@@ -8,26 +8,27 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { GraphQLModule, GqlExecutionContext } from '@nestjs/graphql';
 import { JwtModule, JwtService } from '@nestjs/jwt';
+import { Test, TestingModule } from '@nestjs/testing';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { JwtPayload } from '@real-time-chat/shared';
+import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { DataSource } from 'typeorm';
 import { GenericContainer, StartedTestContainer, Wait } from 'testcontainers';
-import { GraphQLModule, GqlExecutionContext } from '@nestjs/graphql';
-import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
-import * as bcrypt from 'bcrypt';
-import { JwtPayload } from '@real-time-chat/shared';
-import { UserEntity } from '../src/users/entities/user.entity';
-import { ResetTokenEntity } from '../src/password/entities/reset-token.entity';
-import { UsersService } from '../src/users/users.service';
-import { UsersResolver } from '../src/users/users.resolver';
+import { DataSource } from 'typeorm';
+
 import { AuthService } from '../src/auth/auth.service';
 import { DenylistService } from '../src/auth/denylist.service';
-import { FileService } from '../src/file/file.service';
-import { RoomOwnershipService } from '../src/users/room-ownership.service';
 import { JwtAuthGuard } from '../src/auth/jwt-auth/jwt-auth.guard';
 import { REDIS_CLIENT } from '../src/auth/redis.provider';
+import { FileService } from '../src/file/file.service';
+import { ResetTokenEntity } from '../src/password/entities/reset-token.entity';
+import { UserEntity } from '../src/users/entities/user.entity';
+import { RoomOwnershipService } from '../src/users/room-ownership.service';
+import { UsersResolver } from '../src/users/users.resolver';
+import { UsersService } from '../src/users/users.service';
 
 const JWT_TEST_SECRET = 'test-secret-for-integration-tests';
 const TEST_PASSWORD = 'SecurePass123!';
@@ -48,7 +49,7 @@ class TestJwtAuthGuard implements CanActivate {
     const req = gqlContext.req;
 
     const authHeader = req?.headers?.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!authHeader?.startsWith('Bearer ')) {
       return false;
     }
 
@@ -262,7 +263,7 @@ describe('deleteAccount ownership gating integration (real PostgreSQL)', () => {
   }, 90000);
 
   afterAll(async () => {
-    if (chatDataSource && chatDataSource.isInitialized) {
+    if (chatDataSource?.isInitialized) {
       await chatDataSource.destroy();
     }
     await app?.close();

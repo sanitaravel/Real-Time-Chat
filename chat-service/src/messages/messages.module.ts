@@ -1,14 +1,17 @@
 // AI-generated: MessagesModule wiring TypeORM entities, MessagesService, MessagesResolver, and MessageSerializer
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { MessageEntity } from './entities/message.entity';
-import { RoomSequenceEntity } from './entities/room-sequence.entity';
-import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
-import { MessagesService } from './messages.service';
-import { MessagesResolver } from './messages.resolver';
-import { MessageSerializer } from './message.serializer';
+
 import { AuthModule } from '../auth/auth.module';
 import { BrokerModule } from '../broker/broker.module';
+import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
+
+import { MessageEntity } from './entities/message.entity';
+import { RoomSequenceEntity } from './entities/room-sequence.entity';
+import { MessageSerializer } from './message.serializer';
+import { MessagesResolver } from './messages.resolver';
+import { MessagesService } from './messages.service';
+
 
 /**
  * MessagesModule provides message persistence and real-time delivery functionality.

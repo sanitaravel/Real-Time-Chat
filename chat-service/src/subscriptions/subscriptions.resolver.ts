@@ -1,7 +1,9 @@
 // AI-generated: SubscriptionsResolver exposing the messageReceived GraphQL subscription
-import { Resolver, Subscription, Args, ID } from '@nestjs/graphql';
 import { Logger, UseGuards } from '@nestjs/common';
+import { Resolver, Subscription, Args, ID } from '@nestjs/graphql';
+
 import { Message } from '../messages/models/message.model';
+
 import { SubscriptionsService } from './subscriptions.service';
 import { WsAuthGuard } from './ws-auth.guard';
 

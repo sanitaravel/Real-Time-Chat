@@ -1,11 +1,14 @@
 // AI-generated: PasswordResolver — GraphQL mutations for requestPasswordReset, confirmPasswordReset, and changePassword
-import { Resolver, Mutation, Args, Context } from '@nestjs/graphql';
 import { UsePipes, ValidationPipe, UseGuards } from '@nestjs/common';
-import { Request } from 'express';
-import { PasswordService } from './password.service';
-import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
-import { CurrentUser } from '../auth/current-user.decorator';
+import { Resolver, Mutation, Args, Context } from '@nestjs/graphql';
 import { JwtPayload } from '@real-time-chat/shared';
+import { Request } from 'express';
+
+import { CurrentUser } from '../auth/current-user.decorator';
+import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
+
+import { PasswordService } from './password.service';
+
 
 /** Graphql execution context shape used to extract the HTTP request. */
 interface GqlContext {

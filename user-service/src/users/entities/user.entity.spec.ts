@@ -1,6 +1,7 @@
 // AI-generated: Unit tests for UserEntity field constraints and TypeORM metadata
 import 'reflect-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
+
 import { UserEntity } from './user.entity';
 
 /**

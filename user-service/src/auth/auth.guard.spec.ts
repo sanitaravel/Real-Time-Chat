@@ -1,13 +1,14 @@
 // AI-generated: Property-based test for JWT denylist enforcement (Property 9)
 // Feature: real-time-chat, Property 9: JWT Denylist Enforcement After Account Deletion
 
-import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { JwtPayload } from '@real-time-chat/shared';
 import * as fc from 'fast-check';
+
+import { DenylistService } from './denylist.service';
 import { JwtAuthGuard } from './jwt-auth/jwt-auth.guard';
 import { JwtStrategy } from './jwt.strategy';
-import { DenylistService } from './denylist.service';
-import { JwtPayload } from '@real-time-chat/shared';
 
 // Configure fast-check for all property tests in this file
 fc.configureGlobal({ numRuns: 100, verbose: true });

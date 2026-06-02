@@ -1,31 +1,34 @@
 // AI-generated: Unit tests for UsersService — registration, login, profile query validation, and account deletion
 import 'reflect-metadata';
-import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import { it as fcIt } from '@fast-check/jest';
 import {
   ConflictException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import * as bcrypt from 'bcrypt';
+import { isURL } from 'class-validator';
+import * as fc from 'fast-check';
 import { GraphQLError } from 'graphql';
 import { SelectQueryBuilder } from 'typeorm';
-import * as bcrypt from 'bcrypt';
-import * as fc from 'fast-check';
-import { it as fcIt } from '@fast-check/jest';
-import { isURL } from 'class-validator';
-import { UsersService } from './users.service';
-import { UserEntity } from './entities/user.entity';
+
 import { AuthService } from '../auth/auth.service';
-import { FileService } from '../file/file.service';
-import { RegisterInput } from './dto/register.input';
-import { LoginInput } from './dto/login.input';
-import { DeleteAccountInput } from './dto/delete-account.input';
-import { RoomOwnershipService } from './room-ownership.service';
 import { REDIS_CLIENT } from '../auth/redis.provider';
+import { FileService } from '../file/file.service';
+
 import {
   MaxCodepointsConstraint,
   NoNullBytesConstraint,
 } from './dto/bio-validators';
+import { DeleteAccountInput } from './dto/delete-account.input';
+import { LoginInput } from './dto/login.input';
+import { RegisterInput } from './dto/register.input';
+import { UserEntity } from './entities/user.entity';
+import { RoomOwnershipService } from './room-ownership.service';
+import { UsersService } from './users.service';
+
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 

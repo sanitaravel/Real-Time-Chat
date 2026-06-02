@@ -1,8 +1,9 @@
 // AI-generated: TypeORM DataSource configuration for CLI migrations
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import { UserEntity } from './users/entities/user.entity';
+
 import { ResetTokenEntity } from './password/entities/reset-token.entity';
+import { UserEntity } from './users/entities/user.entity';
 
 /**
  * TypeORM DataSource used by the TypeORM CLI for generating and running migrations.

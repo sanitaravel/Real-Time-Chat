@@ -1,5 +1,5 @@
 // AI-generated: Integration tests for messageHistory flow using real PostgreSQL via testcontainers
-import { Test, TestingModule } from '@nestjs/testing';
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import {
   INestApplication,
   ValidationPipe,
@@ -8,26 +8,27 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { JwtModule, JwtService } from '@nestjs/jwt';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { GraphQLModule, GqlExecutionContext } from '@nestjs/graphql';
+import { JwtModule, JwtService } from '@nestjs/jwt';
+import { Test, TestingModule } from '@nestjs/testing';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { JwtPayload } from '@real-time-chat/shared';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { DataSource } from 'typeorm';
 import { GenericContainer, StartedTestContainer, Wait } from 'testcontainers';
-import { GraphQLModule, GqlExecutionContext } from '@nestjs/graphql';
-import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
-import { JwtPayload } from '@real-time-chat/shared';
-import { ChatRoomEntity } from '../src/rooms/entities/chat-room.entity';
-import { RoomMembershipEntity } from '../src/rooms/entities/room-membership.entity';
-import { InvitationEntity } from '../src/rooms/entities/invitation.entity';
+import { DataSource } from 'typeorm';
+
+import { JwtAuthGuard } from '../src/auth/jwt-auth/jwt-auth.guard';
+import { BrokerService } from '../src/broker/broker.service';
 import { MessageEntity } from '../src/messages/entities/message.entity';
 import { RoomSequenceEntity } from '../src/messages/entities/room-sequence.entity';
-import { MessagesService } from '../src/messages/messages.service';
-import { MessagesResolver } from '../src/messages/messages.resolver';
 import { MessageSerializer } from '../src/messages/message.serializer';
-import { BrokerService } from '../src/broker/broker.service';
-import { JwtAuthGuard } from '../src/auth/jwt-auth/jwt-auth.guard';
+import { MessagesResolver } from '../src/messages/messages.resolver';
+import { MessagesService } from '../src/messages/messages.service';
+import { ChatRoomEntity } from '../src/rooms/entities/chat-room.entity';
+import { InvitationEntity } from '../src/rooms/entities/invitation.entity';
+import { RoomMembershipEntity } from '../src/rooms/entities/room-membership.entity';
 
 const JWT_TEST_SECRET = 'test-secret-for-integration-tests';
 
@@ -46,7 +47,7 @@ class TestJwtAuthGuard implements CanActivate {
     const req = gqlContext.req;
 
     const authHeader = req?.headers?.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!authHeader?.startsWith('Bearer ')) {
       return false;
     }
 

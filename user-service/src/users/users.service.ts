@@ -9,23 +9,27 @@ import {
   Inject,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { REDIS_USER_DELETED_CHANNEL_PREFIX } from '@real-time-chat/shared';
 import * as bcrypt from 'bcrypt';
 import { GraphQLError } from 'graphql';
 import Redis from 'ioredis';
-import { UserEntity } from './entities/user.entity';
+import { Repository } from 'typeorm';
+
 import { AuthService } from '../auth/auth.service';
-import { FileService } from '../file/file.service';
-import { AuthPayload } from './models/auth-payload.model';
-import { UserModel } from './models/user.model';
-import { RegisterInput } from './dto/register.input';
-import { LoginInput } from './dto/login.input';
-import { UpdateProfileInput } from './dto/update-profile.input';
-import { DeleteAccountInput } from './dto/delete-account.input';
-import { DeleteAccountResult } from './models/delete-account-result.model';
-import { RoomOwnershipService } from './room-ownership.service';
 import { REDIS_CLIENT } from '../auth/redis.provider';
-import { REDIS_USER_DELETED_CHANNEL_PREFIX } from '@real-time-chat/shared';
+import { FileService } from '../file/file.service';
+
+import { DeleteAccountInput } from './dto/delete-account.input';
+import { LoginInput } from './dto/login.input';
+import { RegisterInput } from './dto/register.input';
+import { UpdateProfileInput } from './dto/update-profile.input';
+import { UserEntity } from './entities/user.entity';
+import { AuthPayload } from './models/auth-payload.model';
+import { DeleteAccountResult } from './models/delete-account-result.model';
+import { UserModel } from './models/user.model';
+import { RoomOwnershipService } from './room-ownership.service';
+
+
 
 /** bcrypt cost factor — must be ≥ 12 per security guidelines. */
 const BCRYPT_ROUNDS = 12;

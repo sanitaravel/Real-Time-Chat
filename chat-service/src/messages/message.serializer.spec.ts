@@ -2,10 +2,11 @@
 // Feature: real-time-chat, Property 2: Message Serialization Round-Trip
 // Validates: Requirements 11.4
 
-import * as fc from 'fast-check';
 import { it as fcIt } from '@fast-check/jest';
-import { MessageSerializer } from './message.serializer';
+import * as fc from 'fast-check';
+
 import { MessageEntity } from './entities/message.entity';
+import { MessageSerializer } from './message.serializer';
 
 fc.configureGlobal({ numRuns: 100, verbose: true });
 

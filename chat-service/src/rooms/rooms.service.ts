@@ -1,28 +1,30 @@
 // AI-generated: RoomsService implementing createRoom, inviteUser, updateRoom, and handleUserDeletion with ownership-gating behavior
 import { Injectable, Inject, Logger } from '@nestjs/common';
-import { GraphQLError } from 'graphql';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
-import Redis from 'ioredis';
 import { REDIS_USER_MEMBERSHIPS_CHANNEL_PREFIX, TOMBSTONE_SENTINEL_UUID } from '@real-time-chat/shared';
+import { GraphQLError } from 'graphql';
+import Redis from 'ioredis';
+import { DataSource } from 'typeorm';
+
 import { REDIS_CLIENT } from '../auth/redis.provider';
-import { ChatRoomEntity } from './entities/chat-room.entity';
-import { RoomMembershipEntity } from './entities/room-membership.entity';
-import { InvitationEntity } from './entities/invitation.entity';
+import { BROKER_MEMBER_REMOVED, BrokerMemberRemovedPayload } from '../broker/broker.events';
+import { FileService } from '../file/file.service';
 import { MessageEntity } from '../messages/entities/message.entity';
 import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
-import { EventEmitter2 } from '@nestjs/event-emitter';
+import { UserServiceClient } from '../users/user-service.client';
+
 import { CreateRoomInput } from './dto/create-room.input';
-import { InviteUserInput } from './dto/invite-user.input';
-import { UpdateRoomInput } from './dto/update-room.input';
 import { GrantAdminInput } from './dto/grant-admin.input';
+import { InviteUserInput } from './dto/invite-user.input';
+import { RemoveMemberInput } from './dto/remove-member.input';
 import { RevokeAdminInput } from './dto/revoke-admin.input';
 import { TransferOwnershipInput } from './dto/transfer-ownership.input';
-import { RemoveMemberInput } from './dto/remove-member.input';
-import { RoomRole } from './entities/room-membership.entity';
-import { UserServiceClient } from '../users/user-service.client';
-import { FileService } from '../file/file.service';
-import { BROKER_MEMBER_REMOVED, BrokerMemberRemovedPayload } from '../broker/broker.events';
+import { UpdateRoomInput } from './dto/update-room.input';
+import { ChatRoomEntity } from './entities/chat-room.entity';
+import { InvitationEntity } from './entities/invitation.entity';
+import { RoomMembershipEntity, RoomRole } from './entities/room-membership.entity';
+
 
 /**
  * RoomsService handles business logic for chat room management.
@@ -294,7 +296,7 @@ export class RoomsService {
       where: { roomId, userId: callerId },
     });
 
-    if (!callerMembership || callerMembership.role !== RoomRole.OWNER) {
+    if (callerMembership?.role !== RoomRole.OWNER) {
       throw new GraphQLError('Only the room owner can grant admin privileges', {
         extensions: { code: 'FORBIDDEN' },
       });
@@ -361,7 +363,7 @@ export class RoomsService {
       where: { roomId, userId: callerId },
     });
 
-    if (!callerMembership || callerMembership.role !== RoomRole.OWNER) {
+    if (callerMembership?.role !== RoomRole.OWNER) {
       throw new GraphQLError('Only the room owner can revoke admin privileges', {
         extensions: { code: 'FORBIDDEN' },
       });
@@ -534,7 +536,7 @@ export class RoomsService {
       where: { roomId, userId: callerId },
     });
 
-    if (!callerMembership || callerMembership.role !== RoomRole.OWNER) {
+    if (callerMembership?.role !== RoomRole.OWNER) {
       throw new GraphQLError('Only the room owner can transfer ownership', {
         extensions: { code: 'FORBIDDEN' },
       });

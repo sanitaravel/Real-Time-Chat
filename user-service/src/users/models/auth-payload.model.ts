@@ -1,5 +1,6 @@
 // AI-generated: AuthPayload GraphQL ObjectType returned by register and login mutations
 import { ObjectType, Field } from '@nestjs/graphql';
+
 import { UserModel } from './user.model';
 
 /**

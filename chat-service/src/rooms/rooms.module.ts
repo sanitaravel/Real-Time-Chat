@@ -1,16 +1,19 @@
 // AI-generated: RoomsModule wiring TypeORM entities, RoomsService, RoomsResolver, UserServiceClient, FileModule, and UserDeletionHandler
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ChatRoomEntity } from './entities/chat-room.entity';
-import { RoomMembershipEntity } from './entities/room-membership.entity';
-import { InvitationEntity } from './entities/invitation.entity';
-import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
-import { RoomsService } from './rooms.service';
-import { RoomsResolver } from './rooms.resolver';
-import { UserDeletionHandler } from './user-deletion.handler';
+
 import { AuthModule } from '../auth/auth.module';
-import { UserServiceClient } from '../users/user-service.client';
 import { FileModule } from '../file/file.module';
+import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
+import { UserServiceClient } from '../users/user-service.client';
+
+import { ChatRoomEntity } from './entities/chat-room.entity';
+import { InvitationEntity } from './entities/invitation.entity';
+import { RoomMembershipEntity } from './entities/room-membership.entity';
+import { RoomsResolver } from './rooms.resolver';
+import { RoomsService } from './rooms.service';
+import { UserDeletionHandler } from './user-deletion.handler';
+
 
 /**
  * RoomsModule provides chat room management functionality.

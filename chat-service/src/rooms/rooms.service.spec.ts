@@ -1,28 +1,31 @@
 // AI-generated: Unit tests for RoomsService.createRoom, RoomsService.inviteUser, and account deletion cleanup
-import { Test, TestingModule } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
-import { GraphQLError } from 'graphql';
-import * as fc from 'fast-check';
 import { it as fcIt } from '@fast-check/jest';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Test, TestingModule } from '@nestjs/testing';
 import { TOMBSTONE_SENTINEL_UUID } from '@real-time-chat/shared';
-import { RoomsService } from './rooms.service';
-import { ChatRoomEntity } from './entities/chat-room.entity';
-import { RoomMembershipEntity, RoomRole } from './entities/room-membership.entity';
-import { InvitationEntity } from './entities/invitation.entity';
-import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
+import { plainToInstance } from 'class-transformer';
+import { isURL, validate } from 'class-validator';
+import * as fc from 'fast-check';
+import { GraphQLError } from 'graphql';
+import { DataSource } from 'typeorm';
+
+import { REDIS_CLIENT } from '../auth/redis.provider';
+import { FileService } from '../file/file.service';
 import { MessageEntity } from '../messages/entities/message.entity';
+import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
+import { UserServiceClient } from '../users/user-service.client';
+
 import { CreateRoomInput } from './dto/create-room.input';
 import { InviteUserInput } from './dto/invite-user.input';
-import { REDIS_CLIENT } from '../auth/redis.provider';
-import { UserServiceClient } from '../users/user-service.client';
-import { FileService } from '../file/file.service';
-import { validate } from 'class-validator';
-import { plainToInstance } from 'class-transformer';
 import {
   MaxCodepointsConstraint,
   NoNullBytesConstraint,
 } from './dto/update-room.input';
+import { ChatRoomEntity } from './entities/chat-room.entity';
+import { InvitationEntity } from './entities/invitation.entity';
+import { RoomMembershipEntity, RoomRole } from './entities/room-membership.entity';
+import { RoomsService } from './rooms.service';
+
 
 /**
  * Unit tests for RoomsService.
@@ -976,8 +979,6 @@ describe('Property 6: Text Field Length Validation (Room Description)', () => {
 // ── Property-Based Tests: Room Avatar URL Validation ─────────────────────────
 // Feature: real-time-chat, Property 7: Avatar URL Validation (Chat room)
 // Validates: Requirements 4.13, 4.14
-
-import { isURL } from 'class-validator';
 
 describe('Property 7: Avatar URL Validation (Chat room)', () => {
   // ── Avatar URL Validator — validator level ─────────────────────────────────
@@ -2155,7 +2156,7 @@ describe('Property 11: Single Owner Invariant', () => {
     switch (op.type) {
       case 'grantAdmin': {
         const target = members[op.targetIdx % members.length];
-        if (!target || target.role !== RoomRole.MEMBER) return members;
+        if (target?.role !== RoomRole.MEMBER) return members;
         return members.map((m) =>
           m.userId === target.userId ? { ...m, role: RoomRole.ADMIN } : m,
         );
@@ -2163,7 +2164,7 @@ describe('Property 11: Single Owner Invariant', () => {
 
       case 'revokeAdmin': {
         const target = members[op.targetIdx % members.length];
-        if (!target || target.role !== RoomRole.ADMIN) return members;
+        if (target?.role !== RoomRole.ADMIN) return members;
         return members.map((m) =>
           m.userId === target.userId ? { ...m, role: RoomRole.MEMBER } : m,
         );

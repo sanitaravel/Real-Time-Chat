@@ -1,13 +1,16 @@
 // AI-generated: MessagesResolver exposing the sendMessage GraphQL mutation and messageHistory query
-import { Resolver, Mutation, Query, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
+import { Resolver, Mutation, Query, Args } from '@nestjs/graphql';
+import { JwtPayload } from '@real-time-chat/shared';
+
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
-import { JwtPayload } from '@real-time-chat/shared';
+
+
+import { MessageHistoryArgs } from './dto/message-history.args';
+import { SendMessageInput } from './dto/send-message.input';
 import { MessagesService } from './messages.service';
 import { Message } from './models/message.model';
-import { SendMessageInput } from './dto/send-message.input';
-import { MessageHistoryArgs } from './dto/message-history.args';
 
 /**
  * MessagesResolver exposes GraphQL mutations and queries for message operations.

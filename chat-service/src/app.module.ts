@@ -1,25 +1,26 @@
 // AI-generated: Root AppModule wiring ConfigModule, TypeOrmModule, GraphQLModule, AuthModule, RoomsModule, and SubscriptionsModule
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { GraphQLModule } from '@nestjs/graphql';
-import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { JwtService } from '@nestjs/jwt';
-import * as Joi from 'joi';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtPayload } from '@real-time-chat/shared';
+import * as Joi from 'joi';
+
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { DenylistService } from './auth/denylist.service';
-import { RoomsModule } from './rooms/rooms.module';
-import { MessagesModule } from './messages/messages.module';
 import { BrokerModule } from './broker/broker.module';
-import { SubscriptionsModule } from './subscriptions/subscriptions.module';
-import { ChatRoomEntity } from './rooms/entities/chat-room.entity';
-import { RoomMembershipEntity } from './rooms/entities/room-membership.entity';
-import { InvitationEntity } from './rooms/entities/invitation.entity';
 import { MessageEntity } from './messages/entities/message.entity';
 import { RoomSequenceEntity } from './messages/entities/room-sequence.entity';
+import { MessagesModule } from './messages/messages.module';
+import { ChatRoomEntity } from './rooms/entities/chat-room.entity';
+import { InvitationEntity } from './rooms/entities/invitation.entity';
+import { RoomMembershipEntity } from './rooms/entities/room-membership.entity';
+import { RoomsModule } from './rooms/rooms.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 
 /**
  * Root application module for the Chat Service.

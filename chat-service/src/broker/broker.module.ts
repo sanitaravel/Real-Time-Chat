@@ -1,9 +1,11 @@
 // AI-generated: BrokerModule providing Redis Pub/Sub publisher and subscriber for cross-instance fan-out
 import { Module } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+
+import { MessageSerializer } from '../messages/message.serializer';
+
 import { BrokerService } from './broker.service';
 import { RedisPubProvider, RedisSubProvider } from './redis-pubsub.provider';
-import { MessageSerializer } from '../messages/message.serializer';
 
 /**
  * BrokerModule handles Redis Pub/Sub for cross-instance real-time message delivery.

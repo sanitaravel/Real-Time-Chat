@@ -1,10 +1,12 @@
 // AI-generated: Event handler for user:deleted:{userId} Redis events — database cleanup
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+
 import {
   BROKER_USER_DELETED,
   BrokerUserDeletedPayload,
 } from '../broker/broker.events';
+
 import { RoomsService } from './rooms.service';
 
 /**

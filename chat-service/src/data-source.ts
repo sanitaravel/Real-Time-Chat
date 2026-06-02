@@ -1,11 +1,12 @@
 // AI-generated: TypeORM DataSource configuration for CLI migrations
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import { ChatRoomEntity } from './rooms/entities/chat-room.entity';
-import { RoomMembershipEntity } from './rooms/entities/room-membership.entity';
-import { InvitationEntity } from './rooms/entities/invitation.entity';
+
 import { MessageEntity } from './messages/entities/message.entity';
 import { RoomSequenceEntity } from './messages/entities/room-sequence.entity';
+import { ChatRoomEntity } from './rooms/entities/chat-room.entity';
+import { InvitationEntity } from './rooms/entities/invitation.entity';
+import { RoomMembershipEntity } from './rooms/entities/room-membership.entity';
 
 /**
  * TypeORM DataSource used by the TypeORM CLI for generating and running migrations.

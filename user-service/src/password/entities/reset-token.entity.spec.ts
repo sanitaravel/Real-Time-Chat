@@ -1,8 +1,10 @@
 // AI-generated: Unit tests for ResetTokenEntity field constraints and TypeORM metadata
 import 'reflect-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
-import { ResetTokenEntity } from './reset-token.entity';
+
 import { UserEntity } from '../../users/entities/user.entity';
+
+import { ResetTokenEntity } from './reset-token.entity';
 
 /**
  * Unit tests for ResetTokenEntity.

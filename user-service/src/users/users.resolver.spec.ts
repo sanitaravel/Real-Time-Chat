@@ -1,11 +1,15 @@
 // AI-generated: Unit tests for UsersResolver — userById and userByUsername queries
 import 'reflect-metadata';
-import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+
+import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
+
+import { UserModel } from './models/user.model';
 import { UsersResolver } from './users.resolver';
 import { UsersService } from './users.service';
-import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
-import { UserModel } from './models/user.model';
+
+
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 

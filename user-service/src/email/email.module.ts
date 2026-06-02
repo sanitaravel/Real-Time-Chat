@@ -1,5 +1,6 @@
 // AI-generated: EmailModule — provides EmailService for SMTP email delivery via Nodemailer
 import { Module } from '@nestjs/common';
+
 import { EmailService } from './email.service';
 
 /**

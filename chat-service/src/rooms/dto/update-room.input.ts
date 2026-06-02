@@ -13,8 +13,9 @@ import {
   registerDecorator,
   ValidationOptions,
 } from 'class-validator';
+
 // graphql-upload v17 is pure ESM with no barrel export — import the scalar via subpath
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+ 
 const GraphQLUpload = require('graphql-upload/GraphQLUpload.mjs').default as import('graphql').GraphQLScalarType;
 import type { FileUpload } from '../../file/file-upload.interface';
 

@@ -1,18 +1,20 @@
 // AI-generated: Unit tests for SubscriptionsService
-import { Test, TestingModule } from '@nestjs/testing';
-import { DataSource, Repository } from 'typeorm';
-import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { SubscriptionsService } from './subscriptions.service';
-import { BrokerService } from '../broker/broker.service';
-import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
+import { BrokerMessageEvent } from '@real-time-chat/shared';
+import { DataSource, Repository } from 'typeorm';
+
 import {
   BrokerMessageReceivedPayload,
   BrokerMembershipChangedPayload,
   BrokerUserDeletedPayload,
 } from '../broker/broker.events';
-import { BrokerMessageEvent } from '@real-time-chat/shared';
+import { BrokerService } from '../broker/broker.service';
 import { Message } from '../messages/models/message.model';
+import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
+
+import { SubscriptionsService } from './subscriptions.service';
 
 describe('SubscriptionsService', () => {
   let service: SubscriptionsService;

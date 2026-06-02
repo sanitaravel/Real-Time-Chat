@@ -1,16 +1,19 @@
 // AI-generated: MessagesService implementing sendMessage with atomic sequence number assignment and BrokerService
 import { Injectable } from '@nestjs/common';
-import { GraphQLError } from 'graphql';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
 import { BrokerMessageEvent } from '@real-time-chat/shared';
+import { GraphQLError } from 'graphql';
+import { DataSource, Repository } from 'typeorm';
+
+import { BrokerService } from '../broker/broker.service';
+import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
+
+import { MessageHistoryArgs } from './dto/message-history.args';
+import { SendMessageInput } from './dto/send-message.input';
 import { MessageEntity } from './entities/message.entity';
 import { RoomSequenceEntity } from './entities/room-sequence.entity';
-import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
-import { SendMessageInput } from './dto/send-message.input';
-import { MessageHistoryArgs } from './dto/message-history.args';
 import { Message } from './models/message.model';
-import { BrokerService } from '../broker/broker.service';
+
 
 /**
  * MessagesService handles message persistence with atomic sequence number assignment.

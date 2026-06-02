@@ -1,20 +1,22 @@
 // AI-generated: RoomsResolver implementing createRoom, inviteUser, updateRoom, and grantAdmin GraphQL mutations
-import { Resolver, Mutation, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
+import { Resolver, Mutation, Args } from '@nestjs/graphql';
+import { JwtPayload } from '@real-time-chat/shared';
+
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
-import { JwtPayload } from '@real-time-chat/shared';
-import { RoomsService } from './rooms.service';
+
+import { CreateRoomInput } from './dto/create-room.input';
+import { GrantAdminInput } from './dto/grant-admin.input';
+import { InviteUserInput } from './dto/invite-user.input';
+import { RemoveMemberInput } from './dto/remove-member.input';
+import { RevokeAdminInput } from './dto/revoke-admin.input';
+import { TransferOwnershipInput } from './dto/transfer-ownership.input';
+import { UpdateRoomInput } from './dto/update-room.input';
 import { ChatRoom } from './models/chat-room.model';
 import { Invitation } from './models/invitation.model';
 import { RoomMembership } from './models/room-membership.model';
-import { CreateRoomInput } from './dto/create-room.input';
-import { InviteUserInput } from './dto/invite-user.input';
-import { UpdateRoomInput } from './dto/update-room.input';
-import { GrantAdminInput } from './dto/grant-admin.input';
-import { RevokeAdminInput } from './dto/revoke-admin.input';
-import { TransferOwnershipInput } from './dto/transfer-ownership.input';
-import { RemoveMemberInput } from './dto/remove-member.input';
+import { RoomsService } from './rooms.service';
 
 /**
  * RoomsResolver exposes GraphQL mutations for chat room management.

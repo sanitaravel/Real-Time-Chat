@@ -32,7 +32,7 @@ export class RoomOwnershipService implements OnModuleDestroy {
    * Reuses the connection once established.
    */
   private async getChatDataSource(): Promise<DataSource> {
-    if (this.chatDataSource && this.chatDataSource.isInitialized) {
+    if (this.chatDataSource?.isInitialized) {
       return this.chatDataSource;
     }
 
@@ -101,7 +101,7 @@ export class RoomOwnershipService implements OnModuleDestroy {
    * Cleans up the Chat Service DataSource connection on module destroy.
    */
   async onModuleDestroy(): Promise<void> {
-    if (this.chatDataSource && this.chatDataSource.isInitialized) {
+    if (this.chatDataSource?.isInitialized) {
       await this.chatDataSource.destroy();
       this.logger.log('Chat Service DataSource connection closed');
     }

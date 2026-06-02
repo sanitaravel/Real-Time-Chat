@@ -3,15 +3,17 @@
 import 'reflect-metadata';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { SelectQueryBuilder, DataSource } from 'typeorm';
-import { GraphQLError } from 'graphql';
 import * as bcrypt from 'bcrypt';
 import * as fc from 'fast-check';
-import { PasswordService } from './password.service';
-import { ResetTokenEntity } from './entities/reset-token.entity';
-import { UserEntity } from '../users/entities/user.entity';
-import { EmailService } from '../email/email.service';
+import { GraphQLError } from 'graphql';
+import { SelectQueryBuilder, DataSource } from 'typeorm';
+
 import { REDIS_CLIENT } from '../auth/redis.provider';
+import { EmailService } from '../email/email.service';
+import { UserEntity } from '../users/entities/user.entity';
+
+import { ResetTokenEntity } from './entities/reset-token.entity';
+import { PasswordService } from './password.service';
 
 // AI-generated: Configure fast-check for property tests — minimum 100 runs
 fc.configureGlobal({ numRuns: 100, verbose: true });

@@ -1,5 +1,6 @@
 // AI-generated: AuthService — denylist check delegation for Chat Service
 import { Injectable } from '@nestjs/common';
+
 import { DenylistService } from './denylist.service';
 
 /**

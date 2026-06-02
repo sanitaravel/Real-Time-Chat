@@ -1,8 +1,10 @@
 // AI-generated: Unit tests for UserDeletionHandler — verifies BROKER_USER_DELETED event handling
 import { Test, TestingModule } from '@nestjs/testing';
-import { UserDeletionHandler } from './user-deletion.handler';
-import { RoomsService } from './rooms.service';
+
 import { BrokerUserDeletedPayload } from '../broker/broker.events';
+
+import { RoomsService } from './rooms.service';
+import { UserDeletionHandler } from './user-deletion.handler';
 
 /**
  * Unit tests for UserDeletionHandler.

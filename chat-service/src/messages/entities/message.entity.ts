@@ -9,6 +9,7 @@ import {
   Index,
   Unique,
 } from 'typeorm';
+
 import { ChatRoomEntity } from '../../rooms/entities/chat-room.entity';
 
 /**

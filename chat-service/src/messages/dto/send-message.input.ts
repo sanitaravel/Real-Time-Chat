@@ -1,7 +1,8 @@
 // AI-generated: SendMessageInput DTO for the sendMessage mutation
 import { InputType, Field, ID } from '@nestjs/graphql';
-import { IsNotEmpty, IsUUID, MaxLength, Validate } from 'class-validator';
 import { MAX_MESSAGE_LENGTH } from '@real-time-chat/shared';
+import { IsNotEmpty, IsUUID, MaxLength, Validate } from 'class-validator';
+
 import { IsNotBlank } from './validators/is-not-blank.validator';
 
 /**

@@ -1,20 +1,23 @@
 // AI-generated: Root AppModule wiring TypeORM, ConfigModule with Joi validation, AuthModule, GraphQL, and ServeStaticModule
+import * as path from 'path';
+
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { GraphQLModule } from '@nestjs/graphql';
-import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { ServeStaticModule } from '@nestjs/serve-static';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import * as Joi from 'joi';
-import * as path from 'path';
+
+
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { UsersModule } from './users/users.module';
-import { PasswordModule } from './password/password.module';
 import { AuthModule } from './auth/auth.module';
 import { FileModule } from './file/file.module';
-import { UserEntity } from './users/entities/user.entity';
 import { ResetTokenEntity } from './password/entities/reset-token.entity';
+import { PasswordModule } from './password/password.module';
+import { UserEntity } from './users/entities/user.entity';
+import { UsersModule } from './users/users.module';
 /**
  * Root application module.
  *

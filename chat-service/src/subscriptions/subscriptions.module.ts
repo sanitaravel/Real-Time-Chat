@@ -1,12 +1,15 @@
 // AI-generated: SubscriptionsModule providing WebSocket subscription management for real-time message delivery
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { SubscriptionsService } from './subscriptions.service';
-import { SubscriptionsResolver } from './subscriptions.resolver';
-import { WsAuthGuard } from './ws-auth.guard';
-import { BrokerModule } from '../broker/broker.module';
+
 import { AuthModule } from '../auth/auth.module';
+import { BrokerModule } from '../broker/broker.module';
 import { RoomMembershipEntity } from '../rooms/entities/room-membership.entity';
+
+import { SubscriptionsResolver } from './subscriptions.resolver';
+import { SubscriptionsService } from './subscriptions.service';
+import { WsAuthGuard } from './ws-auth.guard';
+
 
 /**
  * SubscriptionsModule handles real-time message delivery via GraphQL subscriptions.
