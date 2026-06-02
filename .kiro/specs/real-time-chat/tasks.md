@@ -141,7 +141,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - After any user deletion, that user does not appear in any room membership; their messages remain with sender set to tombstone sentinel
 
 - [ ] 11. Implement Chat Service — MessagesModule (send + history)
-  - [ ] 11.1 Implement `sendMessage` mutation with atomic sequence number assignment
+  - [x] 11.1 Implement `sendMessage` mutation with atomic sequence number assignment
     - Validate text (non-empty, not whitespace-only, ≤ 4000 chars)
     - Wrap in a PostgreSQL transaction: `SELECT seq FROM room_sequences WHERE room_id = $1 FOR UPDATE` → increment → `INSERT INTO messages`
     - After commit, publish `BrokerMessageEvent` to `chat:room:{roomId}` Redis channel; await ACK before returning success

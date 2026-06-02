@@ -9,6 +9,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { RoomsModule } from './rooms/rooms.module';
+import { MessagesModule } from './messages/messages.module';
 import { ChatRoomEntity } from './rooms/entities/chat-room.entity';
 import { RoomMembershipEntity } from './rooms/entities/room-membership.entity';
 import { InvitationEntity } from './rooms/entities/invitation.entity';
@@ -95,6 +96,7 @@ import { RoomSequenceEntity } from './messages/entities/room-sequence.entity';
 
     AuthModule,
     RoomsModule,
+    MessagesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
