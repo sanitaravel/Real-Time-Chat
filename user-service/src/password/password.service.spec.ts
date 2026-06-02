@@ -6,11 +6,15 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { SelectQueryBuilder, DataSource } from 'typeorm';
 import { GraphQLError } from 'graphql';
 import * as bcrypt from 'bcrypt';
+import * as fc from 'fast-check';
 import { PasswordService } from './password.service';
 import { ResetTokenEntity } from './entities/reset-token.entity';
 import { UserEntity } from '../users/entities/user.entity';
 import { EmailService } from '../email/email.service';
 import { REDIS_CLIENT } from '../auth/redis.provider';
+
+// AI-generated: Configure fast-check for property tests — minimum 100 runs
+fc.configureGlobal({ numRuns: 100, verbose: true });
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -415,4 +419,229 @@ describe('PasswordService — confirmPasswordReset', () => {
       );
     });
   });
+});
+
+// ── Property 8: Password Reset Token Single-Use ───────────────────────────────
+
+// Feature: real-time-chat, Property 8: Password Reset Token Single-Use
+// AI-generated: Property test validating single-use enforcement for reset tokens
+// Validates: Requirements 13.5, 13.10
+describe('PasswordService — Property 8: Password Reset Token Single-Use', () => {
+  /**
+   * For any valid unexpired Reset_Token and any valid new password (8–72 chars),
+   * the first confirmation attempt SHALL succeed and update the password hash,
+   * and every subsequent confirmation attempt using the same token SHALL be
+   * rejected with an invalid-or-expired-token error without modifying any password.
+   *
+   * Validates: Requirements 13.5, 13.10
+   */
+
+  /** Builds a PasswordService with controlled mocks for a single test iteration. */
+  async function buildServiceWithToken(
+    plainToken: string,
+  ): Promise<{
+    service: PasswordService;
+    tokenRepo: { createQueryBuilder: jest.Mock };
+    tokenQueryBuilder: {
+      where: jest.Mock;
+      andWhere: jest.Mock;
+      getMany: jest.Mock;
+    };
+    dataSource: { transaction: jest.Mock };
+    tokenEntity: ResetTokenEntity;
+  }> {
+    // Hash the token at low cost for test speed
+    const tokenHash = await bcrypt.hash(plainToken, 4);
+    const tokenEntity = new ResetTokenEntity();
+    tokenEntity.id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+    tokenEntity.userId = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+    tokenEntity.tokenHash = tokenHash;
+    tokenEntity.expiresAt = new Date(Date.now() + 60 * 60 * 1_000);
+    tokenEntity.used = false;
+    tokenEntity.createdAt = new Date('2024-01-01T00:00:00Z');
+
+    // AI-generated: stateful mock — tracks whether the token has been used
+    let tokenUsed = false;
+
+    const tokenQueryBuilder = {
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      // Returns the token only if it has NOT yet been marked used
+      getMany: jest.fn().mockImplementation(async () =>
+        tokenUsed ? [] : [tokenEntity],
+      ),
+    };
+
+    const tokenRepo = {
+      createQueryBuilder: jest.fn().mockReturnValue(tokenQueryBuilder),
+    };
+
+    const userRepo = {
+      createQueryBuilder: jest.fn(),
+    };
+
+    // AI-generated: transaction mock that marks the token used on first call
+    const makeUpdateQb = () => ({
+      update: jest.fn().mockReturnThis(),
+      set: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      execute: jest.fn().mockResolvedValue({ affected: 1 }),
+    });
+
+    const dataSource = {
+      transaction: jest.fn().mockImplementation(
+        async (cb: (manager: unknown) => Promise<unknown>) => {
+          const manager = { createQueryBuilder: jest.fn().mockReturnValue(makeUpdateQb()) };
+          const result = await cb(manager);
+          // Mark token as used once the transaction commits
+          tokenUsed = true;
+          return result;
+        },
+      ),
+    };
+
+    const mockEmailService = { sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined) };
+    const mockRedis = {
+      zremrangebyscore: jest.fn().mockResolvedValue(0),
+      zcard: jest.fn().mockResolvedValue(0),
+      zadd: jest.fn().mockResolvedValue(1),
+      expire: jest.fn().mockResolvedValue(1),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        PasswordService,
+        { provide: getRepositoryToken(UserEntity), useValue: userRepo },
+        { provide: getRepositoryToken(ResetTokenEntity), useValue: tokenRepo },
+        { provide: REDIS_CLIENT, useValue: mockRedis },
+        { provide: EmailService, useValue: mockEmailService },
+        { provide: DataSource, useValue: dataSource },
+      ],
+    }).compile();
+
+    return {
+      service: module.get<PasswordService>(PasswordService),
+      tokenRepo,
+      tokenQueryBuilder,
+      dataSource,
+      tokenEntity,
+    };
+  }
+
+  it(
+    // Feature: real-time-chat, Property 8: Password Reset Token Single-Use
+    'for any valid token + valid new password: first confirm succeeds, subsequent confirms are rejected (Req 13.5, 13.10)',
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(
+          // AI-generated: generate a hex token that mirrors the real token format (32 bytes → 64 hex chars)
+          fc.hexaString({ minLength: 64, maxLength: 64 }),
+          // AI-generated: valid passwords: 8–72 characters, printable ASCII only for bcrypt safety
+          fc.string({ minLength: 8, maxLength: 72 }).filter(
+            (s) => s.length >= 8 && s.length <= 72,
+          ),
+          async (plainToken: string, newPassword: string) => {
+            const { service } = await buildServiceWithToken(plainToken);
+
+            // ── First confirmation: MUST succeed (Req 13.5) ──────────────────
+            const firstResult = await service.confirmPasswordReset(plainToken, newPassword);
+            expect(firstResult).toBe(true);
+
+            // ── Second confirmation: MUST be rejected (Req 13.10) ────────────
+            // The token is now marked used; the same plaintext token must be rejected.
+            let secondError: GraphQLError | undefined;
+            try {
+              await service.confirmPasswordReset(plainToken, newPassword);
+            } catch (err) {
+              secondError = err as GraphQLError;
+            }
+
+            // The second call must throw an invalid-or-expired-token error
+            expect(secondError).toBeDefined();
+            expect(secondError).toBeInstanceOf(GraphQLError);
+            expect(secondError?.extensions?.['code']).toBe('BAD_USER_INPUT');
+            expect(secondError?.message).toMatch(/invalid or has expired/i);
+          },
+        ),
+        { numRuns: 100, verbose: true },
+      );
+    },
+    // AI-generated: bcrypt hashing in each iteration is slow — extend timeout
+    60_000,
+  );
+
+  it(
+    // Feature: real-time-chat, Property 8: Password Reset Token Single-Use
+    'for any valid token + valid new password: third and further attempts are also rejected (Req 13.10)',
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(
+          fc.hexaString({ minLength: 64, maxLength: 64 }),
+          fc.string({ minLength: 8, maxLength: 72 }).filter(
+            (s) => s.length >= 8 && s.length <= 72,
+          ),
+          // AI-generated: vary the number of subsequent attempts (2–4) to confirm consistent rejection
+          fc.integer({ min: 2, max: 4 }),
+          async (plainToken: string, newPassword: string, extraAttempts: number) => {
+            const { service } = await buildServiceWithToken(plainToken);
+
+            // First confirmation succeeds
+            const firstResult = await service.confirmPasswordReset(plainToken, newPassword);
+            expect(firstResult).toBe(true);
+
+            // All subsequent attempts must be rejected
+            for (let i = 0; i < extraAttempts; i++) {
+              let error: GraphQLError | undefined;
+              try {
+                await service.confirmPasswordReset(plainToken, newPassword);
+              } catch (err) {
+                error = err as GraphQLError;
+              }
+
+              expect(error).toBeDefined();
+              expect(error).toBeInstanceOf(GraphQLError);
+              expect(error?.extensions?.['code']).toBe('BAD_USER_INPUT');
+              expect(error?.message).toMatch(/invalid or has expired/i);
+            }
+          },
+        ),
+        { numRuns: 100, verbose: true },
+      );
+    },
+    60_000,
+  );
+
+  it(
+    // Feature: real-time-chat, Property 8: Password Reset Token Single-Use
+    'the second confirmation does NOT update the password (no DataSource.transaction call on repeat) (Req 13.10)',
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(
+          fc.hexaString({ minLength: 64, maxLength: 64 }),
+          fc.string({ minLength: 8, maxLength: 72 }).filter(
+            (s) => s.length >= 8 && s.length <= 72,
+          ),
+          async (plainToken: string, newPassword: string) => {
+            const { service, dataSource } = await buildServiceWithToken(plainToken);
+
+            // First call commits exactly one transaction
+            await service.confirmPasswordReset(plainToken, newPassword);
+            expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+
+            // Second call should throw BEFORE reaching the transaction
+            try {
+              await service.confirmPasswordReset(plainToken, newPassword);
+            } catch {
+              // expected
+            }
+
+            // Transaction must still have been called only once total
+            expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+          },
+        ),
+        { numRuns: 100, verbose: true },
+      );
+    },
+    60_000,
+  );
 });

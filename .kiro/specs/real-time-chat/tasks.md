@@ -75,7 +75,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Return invalid-or-expired-token error for expired, used, or non-existent tokens
     - Validate new password length (8–72 chars) before any DB write
     - _Requirements: 13.5, 13.6, 13.7, 13.8, 13.9, 13.10_
-  - [ ]* 5.3 Write property test for Reset_Token single-use enforcement (Property 8)
+  - [x] 5.3 Write property test for Reset_Token single-use enforcement (Property 8)
     - **Property 8: Password Reset Token Single-Use**
     - **Validates: Requirements 13.5, 13.10**
     - First confirmation with a valid token succeeds; every subsequent attempt with the same token is rejected
