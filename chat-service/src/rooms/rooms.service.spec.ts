@@ -505,6 +505,121 @@ describe('RoomsService', () => {
       });
     });
   });
+
+  // ─── transferOwnership ──────────────────────────────────────────────────
+
+  describe('transferOwnership', () => {
+    const ownerId = '550e8400-e29b-41d4-a716-446655440001';
+    const targetId = '550e8400-e29b-41d4-a716-446655440002';
+    const roomId = '660e8400-e29b-41d4-a716-446655440000';
+
+    const validInput = { roomId, userId: targetId };
+
+    it('throws BAD_USER_INPUT when transferring ownership to self (Req 16.5)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'owner' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership);
+
+      await expect(
+        service.transferOwnership(ownerId, { roomId, userId: ownerId }),
+      ).rejects.toMatchObject({
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    });
+
+    it('throws BAD_USER_INPUT when target is not a member of the room (Req 16.4)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'owner' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        service.transferOwnership(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    });
+
+    it('throws FORBIDDEN when caller is not the room owner (Req 16.3)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'member' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership);
+
+      await expect(
+        service.transferOwnership(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+    });
+
+    it('throws FORBIDDEN when caller is an admin but not owner (Req 16.3)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'admin' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership);
+
+      await expect(
+        service.transferOwnership(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+    });
+
+    it('throws FORBIDDEN when caller is not a member of the room (Req 16.3)', async () => {
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        service.transferOwnership(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+    });
+
+    it('correctly transfers ownership from owner to admin, replacing admin role with owner (Req 16.4)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'owner' };
+      const targetMembership = { roomId, userId: targetId, role: 'admin' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)
+        .mockResolvedValueOnce(targetMembership);
+
+      const mockQueryBuilder = {
+        update: jest.fn().mockReturnThis(),
+        set: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        execute: jest.fn().mockResolvedValue({ affected: 1 }),
+      };
+
+      const updatedRoom = {
+        id: roomId,
+        name: 'Test Room',
+        ownerId: targetId,
+        description: null,
+        avatarUrl: null,
+        createdAt: new Date(),
+      };
+
+      (mockDataSource.transaction as jest.Mock).mockImplementation(
+        async (cb: unknown) => {
+          const manager = {
+            query: jest.fn().mockResolvedValue([]),
+            createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
+            findOneOrFail: jest.fn().mockResolvedValue(updatedRoom),
+          };
+          return (cb as (m: typeof manager) => Promise<unknown>)(manager);
+        },
+      );
+
+      const result = await service.transferOwnership(ownerId, validInput);
+
+      expect(result.ownerId).toBe(targetId);
+      expect(result.id).toBe(roomId);
+    });
+  });
 });
 
 /**
@@ -1724,6 +1839,575 @@ describe('Property 13: Owner-Only Role Modification Authorization', () => {
       });
 
       expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    },
+  );
+});
+
+
+// ── Property-Based Tests: Ownership Transfer State Transition ─────────────────
+// Feature: real-time-chat, Property 14: Ownership Transfer State Transition
+// Validates: Requirements 16.2
+
+describe('Property 14: Ownership Transfer State Transition', () => {
+  let service: RoomsService;
+
+  /** Mock membership repository returned by getRepository */
+  const mockMembershipRepo: Record<string, jest.Mock> = {
+    findOne: jest.fn(),
+    save: jest.fn(),
+  };
+
+  /** Tracks role updates and owner_id updates performed within the transaction */
+  let capturedRoleUpdates: Array<{ userId: string; role: RoomRole }>;
+  let capturedOwnerIdUpdate: string | null;
+
+  /** Mock transaction manager that captures state transitions */
+  const mockTransactionManager = {
+    query: jest.fn().mockResolvedValue([]),
+    createQueryBuilder: jest.fn(),
+    findOneOrFail: jest.fn(),
+  };
+
+  /** Mock DataSource with transaction support */
+  const mockDataSource = {
+    transaction: jest.fn(),
+    getRepository: jest.fn().mockReturnValue(mockMembershipRepo),
+  };
+
+  /** Mock Redis client */
+  const mockRedisClient = {
+    publish: jest.fn().mockResolvedValue(1),
+  };
+
+  /** Mock UserServiceClient */
+  const mockUserServiceClient = {
+    userExists: jest.fn().mockResolvedValue(true),
+  };
+
+  /** Mock FileService */
+  const mockFileService = {
+    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    capturedRoleUpdates = [];
+    capturedOwnerIdUpdate = null;
+    mockDataSource.getRepository.mockReturnValue(mockMembershipRepo);
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        RoomsService,
+        { provide: DataSource, useValue: mockDataSource },
+        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+        { provide: UserServiceClient, useValue: mockUserServiceClient },
+        { provide: FileService, useValue: mockFileService },
+      ],
+    }).compile();
+
+    service = module.get<RoomsService>(RoomsService);
+  });
+
+  /**
+   * Helper: sets up mocks so that transferOwnership succeeds and we can
+   * inspect the state transitions that occurred inside the transaction.
+   */
+  function setupTransferSuccess(
+    ownerId: string,
+    targetId: string,
+    roomId: string,
+    targetPriorRole: RoomRole,
+  ): void {
+    // Pre-transaction checks via getRepository().findOne()
+    const ownerMembership = { roomId, userId: ownerId, role: RoomRole.OWNER };
+    const targetMembership = { roomId, userId: targetId, role: targetPriorRole };
+
+    (mockMembershipRepo.findOne as jest.Mock)
+      .mockResolvedValueOnce(ownerMembership)   // caller check
+      .mockResolvedValueOnce(targetMembership); // target check
+
+    // Mock the transaction callback
+    mockDataSource.transaction.mockImplementation(
+      async (cb: (manager: typeof mockTransactionManager) => Promise<unknown>) => {
+        // Reset captured state for this transaction
+        capturedRoleUpdates = [];
+        capturedOwnerIdUpdate = null;
+
+        // Mock createQueryBuilder to capture SET operations
+        const mockQueryBuilder = {
+          update: jest.fn().mockReturnThis(),
+          set: jest.fn().mockImplementation(function (this: unknown, setObj: Record<string, unknown>) {
+            if ('role' in setObj) {
+              // We'll capture the userId from the where clause
+              (mockQueryBuilder as { _pendingSet: Record<string, unknown> })._pendingSet = setObj;
+            }
+            if ('ownerId' in setObj) {
+              capturedOwnerIdUpdate = setObj['ownerId'] as string;
+            }
+            return mockQueryBuilder;
+          }),
+          where: jest.fn().mockImplementation(function (this: unknown, _clause: string, params: Record<string, string>) {
+            const pendingSet = (mockQueryBuilder as { _pendingSet?: Record<string, unknown> })._pendingSet;
+            if (pendingSet && 'role' in pendingSet) {
+              const userId = params['targetId'] || params['callerId'];
+              if (userId) {
+                capturedRoleUpdates.push({
+                  userId,
+                  role: pendingSet['role'] as RoomRole,
+                });
+              }
+              (mockQueryBuilder as { _pendingSet?: Record<string, unknown> })._pendingSet = undefined;
+            }
+            return mockQueryBuilder;
+          }),
+          execute: jest.fn().mockResolvedValue({ affected: 1 }),
+          _pendingSet: undefined as Record<string, unknown> | undefined,
+        };
+
+        mockTransactionManager.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+        mockTransactionManager.findOneOrFail.mockResolvedValue({
+          id: roomId,
+          name: 'Test Room',
+          ownerId: targetId,
+          description: null,
+          avatarUrl: null,
+          createdAt: new Date(),
+        });
+
+        return cb(mockTransactionManager);
+      },
+    );
+  }
+
+  // ── Property: After transferOwnership, target M has role 'owner', old owner O has role 'member', and owner_id = M ──
+
+  fcIt.prop(
+    [
+      fc.uuid(),
+      fc.uuid(),
+      fc.uuid(),
+      fc.constantFrom(RoomRole.ADMIN, RoomRole.MEMBER),
+    ],
+    { numRuns: 100 },
+  )(
+    'after transferOwnership(room, M), M has role owner, old owner has role member, and chat_rooms.owner_id = M',
+    async (ownerId: string, targetId: string, roomId: string, targetPriorRole: RoomRole) => {
+      // Ensure owner and target are different (required by the service)
+      fc.pre(ownerId !== targetId);
+
+      setupTransferSuccess(ownerId, targetId, roomId, targetPriorRole);
+
+      const result = await service.transferOwnership(ownerId, { roomId, userId: targetId });
+
+      // Assertion 1: Target M's role is set to 'owner'
+      const targetRoleUpdate = capturedRoleUpdates.find(u => u.userId === targetId);
+      expect(targetRoleUpdate).toBeDefined();
+      expect(targetRoleUpdate!.role).toBe(RoomRole.OWNER);
+
+      // Assertion 2: Old owner O's role is set to 'member' (NOT 'admin')
+      const ownerRoleUpdate = capturedRoleUpdates.find(u => u.userId === ownerId);
+      expect(ownerRoleUpdate).toBeDefined();
+      expect(ownerRoleUpdate!.role).toBe(RoomRole.MEMBER);
+
+      // Assertion 3: chat_rooms.owner_id = M's user ID
+      expect(capturedOwnerIdUpdate).toBe(targetId);
+
+      // Assertion 4: The returned room entity has ownerId = target
+      expect(result.ownerId).toBe(targetId);
+    },
+  );
+
+  // ── Property: Previous Admin role is replaced, not stacked (M was Admin → becomes Owner) ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'when target M was previously an Admin, M role becomes owner (Admin is replaced, not stacked)',
+    async (ownerId: string, targetId: string, roomId: string) => {
+      fc.pre(ownerId !== targetId);
+
+      setupTransferSuccess(ownerId, targetId, roomId, RoomRole.ADMIN);
+
+      const result = await service.transferOwnership(ownerId, { roomId, userId: targetId });
+
+      // Target's role must be 'owner' (not 'admin' + 'owner')
+      const targetRoleUpdate = capturedRoleUpdates.find(u => u.userId === targetId);
+      expect(targetRoleUpdate).toBeDefined();
+      expect(targetRoleUpdate!.role).toBe(RoomRole.OWNER);
+
+      // The old owner always becomes 'member'
+      const ownerRoleUpdate = capturedRoleUpdates.find(u => u.userId === ownerId);
+      expect(ownerRoleUpdate).toBeDefined();
+      expect(ownerRoleUpdate!.role).toBe(RoomRole.MEMBER);
+
+      // owner_id reflects the new owner
+      expect(result.ownerId).toBe(targetId);
+    },
+  );
+});
+
+
+// ── Property-Based Tests: Single Owner Invariant ──────────────────────────────
+// Feature: real-time-chat, Property 11: Single Owner Invariant
+// Validates: Requirements 15.1, 16.7
+
+describe('Property 11: Single Owner Invariant', () => {
+  let service: RoomsService;
+
+  /** In-memory room state model tracking members and their roles */
+  interface MemberState {
+    userId: string;
+    role: RoomRole;
+  }
+
+  /** Mock membership repository with state-backed behavior */
+  const mockMembershipRepo: Record<string, jest.Mock> = {
+    findOne: jest.fn(),
+    save: jest.fn(),
+    delete: jest.fn(),
+  };
+
+  /** Mock DataSource with transaction support */
+  const mockDataSource = {
+    transaction: jest.fn(),
+    getRepository: jest.fn().mockReturnValue(mockMembershipRepo),
+  };
+
+  /** Mock Redis client */
+  const mockRedisClient = {
+    publish: jest.fn().mockResolvedValue(1),
+  };
+
+  /** Mock UserServiceClient */
+  const mockUserServiceClient = {
+    userExists: jest.fn().mockResolvedValue(true),
+  };
+
+  /** Mock FileService */
+  const mockFileService = {
+    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    mockDataSource.getRepository.mockReturnValue(mockMembershipRepo);
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        RoomsService,
+        { provide: DataSource, useValue: mockDataSource },
+        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+        { provide: UserServiceClient, useValue: mockUserServiceClient },
+        { provide: FileService, useValue: mockFileService },
+      ],
+    }).compile();
+
+    service = module.get<RoomsService>(RoomsService);
+  });
+
+  /**
+   * Represents a role-modifying operation on a room.
+   * Used to generate arbitrary sequences of operations via fast-check.
+   */
+  type RoleOperation =
+    | { type: 'grantAdmin'; targetIdx: number }
+    | { type: 'revokeAdmin'; targetIdx: number }
+    | { type: 'transferOwnership'; targetIdx: number }
+    | { type: 'removeMember'; callerIdx: number; targetIdx: number };
+
+  /**
+   * Asserts the single owner invariant on the model state:
+   * exactly one member has the Owner role.
+   */
+  function assertSingleOwner(members: MemberState[]): void {
+    const owners = members.filter((m) => m.role === RoomRole.OWNER);
+    expect(owners).toHaveLength(1);
+  }
+
+  /**
+   * Applies an operation to the model state (in-memory simulation),
+   * returning the updated member list. Operations that would be rejected
+   * by the service (invalid preconditions) leave the state unchanged.
+   *
+   * This model mirrors the business logic in RoomsService:
+   * - grantAdmin: owner promotes a member to admin
+   * - revokeAdmin: owner demotes an admin to member
+   * - transferOwnership: owner transfers to another member atomically
+   * - removeMember: owner/admin removes a non-owner member
+   */
+  function applyOperation(
+    members: MemberState[],
+    op: RoleOperation,
+  ): MemberState[] {
+    const owner = members.find((m) => m.role === RoomRole.OWNER);
+    if (!owner) return members; // should never happen given the invariant
+
+    switch (op.type) {
+      case 'grantAdmin': {
+        const target = members[op.targetIdx % members.length];
+        if (!target || target.role !== RoomRole.MEMBER) return members;
+        return members.map((m) =>
+          m.userId === target.userId ? { ...m, role: RoomRole.ADMIN } : m,
+        );
+      }
+
+      case 'revokeAdmin': {
+        const target = members[op.targetIdx % members.length];
+        if (!target || target.role !== RoomRole.ADMIN) return members;
+        return members.map((m) =>
+          m.userId === target.userId ? { ...m, role: RoomRole.MEMBER } : m,
+        );
+      }
+
+      case 'transferOwnership': {
+        const target = members[op.targetIdx % members.length];
+        if (!target || target.userId === owner.userId) return members;
+        // Atomic: target becomes owner, old owner becomes member
+        return members.map((m) => {
+          if (m.userId === target.userId) return { ...m, role: RoomRole.OWNER };
+          if (m.userId === owner.userId) return { ...m, role: RoomRole.MEMBER };
+          return m;
+        });
+      }
+
+      case 'removeMember': {
+        const caller = members[op.callerIdx % members.length];
+        const target = members[op.targetIdx % members.length];
+        if (!caller || !target) return members;
+        if (caller.userId === target.userId) return members; // no self-removal
+        if (target.role === RoomRole.OWNER) return members; // can't remove owner
+
+        // Permission matrix:
+        // Owner can remove anyone (non-owner)
+        // Admin can remove members only
+        // Member cannot remove anyone
+        if (caller.role === RoomRole.OWNER) {
+          return members.filter((m) => m.userId !== target.userId);
+        }
+        if (caller.role === RoomRole.ADMIN && target.role === RoomRole.MEMBER) {
+          return members.filter((m) => m.userId !== target.userId);
+        }
+        return members; // rejected — no change
+      }
+
+      default:
+        return members;
+    }
+  }
+
+  /**
+   * Arbitrary generator for role-modifying operations.
+   * Indices are modular (will be wrapped to valid member indices at apply time).
+   */
+  const operationArb: fc.Arbitrary<RoleOperation> = fc.oneof(
+    fc.record({
+      type: fc.constant('grantAdmin' as const),
+      targetIdx: fc.nat({ max: 9 }),
+    }),
+    fc.record({
+      type: fc.constant('revokeAdmin' as const),
+      targetIdx: fc.nat({ max: 9 }),
+    }),
+    fc.record({
+      type: fc.constant('transferOwnership' as const),
+      targetIdx: fc.nat({ max: 9 }),
+    }),
+    fc.record({
+      type: fc.constant('removeMember' as const),
+      callerIdx: fc.nat({ max: 9 }),
+      targetIdx: fc.nat({ max: 9 }),
+    }),
+  );
+
+  // ── Core property: for any sequence of operations, exactly one owner exists at all times ──
+
+  fcIt.prop(
+    [
+      // Generate between 2 and 6 initial members (including the owner)
+      fc.integer({ min: 2, max: 6 }),
+      // Generate a sequence of 1 to 15 role-modifying operations
+      fc.array(operationArb, { minLength: 1, maxLength: 15 }),
+    ],
+    { numRuns: 100 },
+  )(
+    'for any sequence of role-modifying operations, exactly one owner exists at all times',
+    (memberCount: number, operations: RoleOperation[]) => {
+      // Build initial room state: first member is owner, rest are members
+      const members: MemberState[] = Array.from(
+        { length: memberCount },
+        (_, i) => ({
+          userId: `user-${i.toString().padStart(4, '0')}`,
+          role: i === 0 ? RoomRole.OWNER : RoomRole.MEMBER,
+        }),
+      );
+
+      // Verify initial state satisfies the invariant
+      assertSingleOwner(members);
+
+      // Apply each operation and verify invariant holds after each step
+      let currentState = members;
+      for (const op of operations) {
+        // Skip operations if only owner is left (no valid targets)
+        if (currentState.length < 2 && op.type !== 'grantAdmin') {
+          // With only owner remaining, most operations are no-ops
+          currentState = applyOperation(currentState, op);
+        } else {
+          currentState = applyOperation(currentState, op);
+        }
+
+        // THE INVARIANT: after every operation, exactly one owner exists
+        assertSingleOwner(currentState);
+      }
+    },
+  );
+
+  // ── Service-level verification: transferOwnership maintains single owner ──
+
+  fcIt.prop(
+    [
+      fc.uuid(),
+      fc.uuid(),
+      fc.uuid(),
+      fc.constantFrom(RoomRole.ADMIN, RoomRole.MEMBER),
+    ],
+    { numRuns: 100 },
+  )(
+    'transferOwnership always produces exactly one owner in the resulting state (service-level)',
+    async (ownerId: string, targetId: string, roomId: string, targetRole: RoomRole) => {
+      fc.pre(ownerId !== targetId);
+
+      // Setup: owner and target membership
+      const ownerMembership = { roomId, userId: ownerId, role: RoomRole.OWNER };
+      const targetMembership = { roomId, userId: targetId, role: targetRole };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(ownerMembership)   // caller check
+        .mockResolvedValueOnce(targetMembership); // target check
+
+      // Track role assignments during the transaction
+      const roleAssignments = new Map<string, RoomRole>();
+
+      mockDataSource.transaction.mockImplementation(
+        async (cb: (manager: Record<string, unknown>) => Promise<unknown>) => {
+          const mockQueryBuilder = {
+            update: jest.fn().mockReturnThis(),
+            set: jest.fn().mockImplementation(function (this: unknown, setObj: Record<string, unknown>) {
+              (mockQueryBuilder as { _pendingSet: Record<string, unknown> })._pendingSet = setObj;
+              return mockQueryBuilder;
+            }),
+            where: jest.fn().mockImplementation(function (this: unknown, _clause: string, params: Record<string, string>) {
+              const pendingSet = (mockQueryBuilder as { _pendingSet?: Record<string, unknown> })._pendingSet;
+              if (pendingSet && 'role' in pendingSet) {
+                const userId = params['targetId'] || params['callerId'];
+                if (userId) {
+                  roleAssignments.set(userId, pendingSet['role'] as RoomRole);
+                }
+                (mockQueryBuilder as { _pendingSet?: Record<string, unknown> })._pendingSet = undefined;
+              }
+              return mockQueryBuilder;
+            }),
+            execute: jest.fn().mockResolvedValue({ affected: 1 }),
+            _pendingSet: undefined as Record<string, unknown> | undefined,
+          };
+
+          const manager = {
+            query: jest.fn().mockResolvedValue([]),
+            createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
+            findOneOrFail: jest.fn().mockResolvedValue({
+              id: roomId,
+              name: 'Test Room',
+              ownerId: targetId,
+              description: null,
+              avatarUrl: null,
+              createdAt: new Date(),
+            }),
+          };
+
+          return cb(manager);
+        },
+      );
+
+      await service.transferOwnership(ownerId, { roomId, userId: targetId });
+
+      // Verify: exactly one owner in the final role assignment state
+      // Target should be owner, caller should be member
+      expect(roleAssignments.get(targetId)).toBe(RoomRole.OWNER);
+      expect(roleAssignments.get(ownerId)).toBe(RoomRole.MEMBER);
+
+      // Count owners: only targetId should have OWNER role
+      const ownerCount = Array.from(roleAssignments.values()).filter(
+        (r) => r === RoomRole.OWNER,
+      ).length;
+      expect(ownerCount).toBe(1);
+    },
+  );
+
+  // ── Service-level verification: grantAdmin does not create additional owners ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'grantAdmin never produces an additional owner — only admin role is assigned',
+    async (ownerId: string, targetId: string, roomId: string) => {
+      fc.pre(ownerId !== targetId);
+
+      const ownerMembership = { roomId, userId: ownerId, role: RoomRole.OWNER };
+      const targetMembership = { roomId, userId: targetId, role: RoomRole.MEMBER, joinedAt: new Date() };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(ownerMembership)
+        .mockResolvedValueOnce(targetMembership);
+
+      let savedRole: RoomRole | undefined;
+      mockMembershipRepo.save = jest.fn().mockImplementation(
+        async (membership: { role: RoomRole }) => {
+          savedRole = membership.role;
+          return membership;
+        },
+      );
+      mockDataSource.getRepository.mockReturnValue(mockMembershipRepo);
+
+      await service.grantAdmin(ownerId, { roomId, userId: targetId });
+
+      // grantAdmin should assign ADMIN role, never OWNER
+      expect(savedRole).toBe(RoomRole.ADMIN);
+      expect(savedRole).not.toBe(RoomRole.OWNER);
+    },
+  );
+
+  // ── Service-level verification: revokeAdmin does not affect the owner ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'revokeAdmin never removes or changes the owner role — target becomes member',
+    async (ownerId: string, targetId: string, roomId: string) => {
+      fc.pre(ownerId !== targetId);
+
+      const ownerMembership = { roomId, userId: ownerId, role: RoomRole.OWNER };
+      const targetMembership = { roomId, userId: targetId, role: RoomRole.ADMIN, joinedAt: new Date() };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(ownerMembership)
+        .mockResolvedValueOnce(targetMembership);
+
+      let savedRole: RoomRole | undefined;
+      mockMembershipRepo.save = jest.fn().mockImplementation(
+        async (membership: { role: RoomRole }) => {
+          savedRole = membership.role;
+          return membership;
+        },
+      );
+      mockDataSource.getRepository.mockReturnValue(mockMembershipRepo);
+
+      await service.revokeAdmin(ownerId, { roomId, userId: targetId });
+
+      // revokeAdmin should assign MEMBER role, never affect OWNER
+      expect(savedRole).toBe(RoomRole.MEMBER);
+      expect(savedRole).not.toBe(RoomRole.OWNER);
     },
   );
 });

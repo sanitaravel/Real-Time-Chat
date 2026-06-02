@@ -266,15 +266,15 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
       3. Update `chat_rooms.owner_id` to target's user ID
     - Return `FORBIDDEN` if caller is not owner; return `BAD_USER_INPUT` if target is not a member or is the caller (self-transfer)
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7_
-  - [ ]* 19.2 Write property test for ownership transfer state transition (Property 14)
+  - [x] 19.2 Write property test for ownership transfer state transition (Property 14)
     - **Property 14: Ownership Transfer State Transition**
     - **Validates: Requirements 16.2**
     - After transferOwnership(room, M): M has role 'owner', old owner has role 'member', chat_rooms.owner_id = M
-  - [ ]* 19.3 Write property test for single owner invariant (Property 11)
+  - [x] 19.3 Write property test for single owner invariant (Property 11)
     - **Property 11: Single Owner Invariant**
     - **Validates: Requirements 15.1, 16.7**
     - For any sequence of role-modifying operations, exactly one owner exists at all times; no room has zero or two owners
-  - [ ]* 19.4 Write unit tests for transferOwnership edge cases
+  - [x] 19.4 Write unit tests for transferOwnership edge cases
     - Test: transfer to self returns BAD_USER_INPUT
     - Test: transfer to non-member returns BAD_USER_INPUT
     - Test: non-owner caller returns FORBIDDEN
