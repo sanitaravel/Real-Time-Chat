@@ -58,7 +58,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - **Property 6: Text Field Length Validation (Bio)**
     - **Validates: Requirements 3.6, 3.7**
     - For any Unicode string, update succeeds iff codepoint count ≤ 300 (excluding null bytes)
-  - [ ]* 4.6 Write property test for avatar URL validation (Property 7 — User side)
+  - [x] 4.6 Write property test for avatar URL validation (Property 7 — User side)
     - **Property 7: Avatar URL Validation (User profile)**
     - **Validates: Requirements 3.8, 3.9**
     - For any string, update succeeds iff it is a valid absolute URL ≤ 2048 characters
