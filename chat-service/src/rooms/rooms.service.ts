@@ -14,6 +14,8 @@ import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
 import { CreateRoomInput } from './dto/create-room.input';
 import { InviteUserInput } from './dto/invite-user.input';
 import { UpdateRoomInput } from './dto/update-room.input';
+import { GrantAdminInput } from './dto/grant-admin.input';
+import { RoomRole } from './entities/room-membership.entity';
 import { UserServiceClient } from '../users/user-service.client';
 import { FileService } from '../file/file.service';
 
@@ -255,6 +257,74 @@ export class RoomsService {
     this.logger.log(`Room updated: ${savedRoom.id}`);
 
     return savedRoom;
+  }
+
+  // AI-generated: grantAdmin promoting a Member to Admin role
+  /**
+   * Promotes a room member from 'member' to 'admin'.
+   *
+   * Business rules (enforced in order):
+   * 1. Caller must be the Room_Owner (FORBIDDEN if not — Req 15.3).
+   * 2. Target must be a current member of the room (NOT_FOUND if not — Req 15.10).
+   * 3. Target must not be the Owner (BAD_USER_INPUT — Req 15.5).
+   * 4. Target must not already be an Admin (CONFLICT — Req 15.4).
+   * 5. Update target's role from 'member' to 'admin' and return the updated membership.
+   *
+   * @param callerId - UUID of the authenticated user (must be room owner).
+   * @param input    - Validated input containing roomId and userId (target).
+   * @returns The updated `RoomMembershipEntity` with role set to 'admin'.
+   *
+   * Requirements: 15.2, 15.3, 15.4, 15.5, 15.9, 15.10
+   */
+  async grantAdmin(
+    callerId: string,
+    input: GrantAdminInput,
+  ): Promise<RoomMembershipEntity> {
+    const { roomId, userId: targetId } = input;
+    const membershipRepo = this.dataSource.getRepository(RoomMembershipEntity);
+
+    // Step 1: Verify caller is the Room_Owner (Req 15.3)
+    const callerMembership = await membershipRepo.findOne({
+      where: { roomId, userId: callerId },
+    });
+
+    if (!callerMembership || callerMembership.role !== RoomRole.OWNER) {
+      throw new GraphQLError('Only the room owner can grant admin privileges', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    // Step 2: Find target's membership (Req 15.10)
+    const targetMembership = await membershipRepo.findOne({
+      where: { roomId, userId: targetId },
+    });
+
+    if (!targetMembership) {
+      throw new GraphQLError('Target user is not a member of this room', {
+        extensions: { code: 'NOT_FOUND' },
+      });
+    }
+
+    // Step 3: Target must not be the Owner (Req 15.5)
+    if (targetMembership.role === RoomRole.OWNER) {
+      throw new GraphQLError('The room owner cannot be assigned the Admin role', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    }
+
+    // Step 4: Target must not already be an Admin (Req 15.4)
+    if (targetMembership.role === RoomRole.ADMIN) {
+      throw new GraphQLError('User is already an Admin of this room', {
+        extensions: { code: 'CONFLICT' },
+      });
+    }
+
+    // Step 5: Promote target from 'member' to 'admin' (Req 15.2)
+    targetMembership.role = RoomRole.ADMIN;
+    const updatedMembership = await membershipRepo.save(targetMembership);
+
+    this.logger.log(`User ${targetId} promoted to admin in room ${roomId}`);
+    return updatedMembership;
   }
 
   // AI-generated: Reworked handleUserDeletion implementing ownership-gating behavior

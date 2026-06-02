@@ -228,7 +228,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - _Requirements: 15.1, 16.7_
 
 - [ ] 18. Implement `grantAdmin` and `revokeAdmin` mutations
-  - [ ] 18.1 Implement `grantAdmin` mutation in RoomsModule
+  - [x] 18.1 Implement `grantAdmin` mutation in RoomsModule
     - Verify caller is authenticated and is the Room_Owner of the target room
     - Verify target user is a current Member (not Admin or Owner) of the room
     - Update target's `role` from `'member'` to `'admin'`; return updated `RoomMembership`

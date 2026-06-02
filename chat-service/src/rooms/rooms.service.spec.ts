@@ -63,8 +63,9 @@ describe('RoomsService', () => {
   };
 
   /** Mock RoomMembership repository returned by getRepository */
-  const mockMembershipRepo = {
+  const mockMembershipRepo: Record<string, jest.Mock> = {
     findOne: jest.fn(),
+    save: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -353,6 +354,116 @@ describe('RoomsService', () => {
         service.inviteUser(requesterId, validInput),
       ).rejects.toThrow('DB error');
       expect(mockRedisClient.publish).not.toHaveBeenCalled();
+    });
+  });
+
+  // ─── grantAdmin ─────────────────────────────────────────────────────────
+
+  describe('grantAdmin', () => {
+    const ownerId = '550e8400-e29b-41d4-a716-446655440001';
+    const targetId = '550e8400-e29b-41d4-a716-446655440002';
+    const roomId = '660e8400-e29b-41d4-a716-446655440000';
+
+    const validInput = { roomId, userId: targetId };
+
+    it('promotes a member to admin and returns the updated membership (Req 15.2)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'owner' };
+      const targetMembership = { roomId, userId: targetId, role: 'member', joinedAt: new Date() };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)
+        .mockResolvedValueOnce(targetMembership);
+
+      const savedMembership = { ...targetMembership, role: 'admin' };
+      mockMembershipRepo.save = jest.fn().mockResolvedValue(savedMembership);
+      mockDataSource.getRepository.mockReturnValue(mockMembershipRepo);
+
+      const result = await service.grantAdmin(ownerId, validInput);
+
+      expect(result.role).toBe('admin');
+      expect(result.userId).toBe(targetId);
+      expect(result.roomId).toBe(roomId);
+    });
+
+    it('throws FORBIDDEN when caller is not the room owner (Req 15.3)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'member' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership);
+
+      await expect(
+        service.grantAdmin(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+    });
+
+    it('throws FORBIDDEN when caller is an admin but not owner (Req 15.3)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'admin' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership);
+
+      await expect(
+        service.grantAdmin(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+    });
+
+    it('throws FORBIDDEN when caller is not a member of the room (Req 15.3)', async () => {
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        service.grantAdmin(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+    });
+
+    it('throws NOT_FOUND when target is not a member of the room (Req 15.10)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'owner' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        service.grantAdmin(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'NOT_FOUND' },
+      });
+    });
+
+    it('throws BAD_USER_INPUT when target is the room owner (Req 15.5)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'owner' };
+      const targetMembership = { roomId, userId: targetId, role: 'owner' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)
+        .mockResolvedValueOnce(targetMembership);
+
+      await expect(
+        service.grantAdmin(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    });
+
+    it('throws CONFLICT when target is already an admin (Req 15.4)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'owner' };
+      const targetMembership = { roomId, userId: targetId, role: 'admin' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)
+        .mockResolvedValueOnce(targetMembership);
+
+      await expect(
+        service.grantAdmin(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'CONFLICT' },
+      });
     });
   });
 });

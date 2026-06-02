@@ -1,4 +1,4 @@
-// AI-generated: RoomsResolver implementing createRoom, inviteUser, and updateRoom GraphQL mutations
+// AI-generated: RoomsResolver implementing createRoom, inviteUser, updateRoom, and grantAdmin GraphQL mutations
 import { Resolver, Mutation, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
@@ -7,9 +7,11 @@ import { JwtPayload } from '@real-time-chat/shared';
 import { RoomsService } from './rooms.service';
 import { ChatRoom } from './models/chat-room.model';
 import { Invitation } from './models/invitation.model';
+import { RoomMembership } from './models/room-membership.model';
 import { CreateRoomInput } from './dto/create-room.input';
 import { InviteUserInput } from './dto/invite-user.input';
 import { UpdateRoomInput } from './dto/update-room.input';
+import { GrantAdminInput } from './dto/grant-admin.input';
 
 /**
  * RoomsResolver exposes GraphQL mutations for chat room management.
@@ -86,5 +88,28 @@ export class RoomsResolver {
     @Args('input') input: UpdateRoomInput,
   ): Promise<ChatRoom> {
     return this.roomsService.updateRoom(user.sub, input);
+  }
+
+  /**
+   * Promotes a current Member to Admin within a chat room.
+   *
+   * Only the Room_Owner may call this mutation. Returns the updated RoomMembership.
+   *
+   * @param user  - The authenticated user extracted from the JWT (must be the room owner).
+   * @param input - Validated input containing roomId and userId (target member).
+   * @returns The updated `RoomMembership`.
+   *
+   * Requirements: 15.2, 15.3, 15.4, 15.5, 15.9, 15.10
+   */
+  @Mutation(() => RoomMembership, {
+    description:
+      'Promote a room member to Admin. Only the room owner may perform this action.',
+  })
+  @UseGuards(JwtAuthGuard)
+  async grantAdmin(
+    @CurrentUser() user: JwtPayload,
+    @Args('input') input: GrantAdminInput,
+  ): Promise<RoomMembership> {
+    return this.roomsService.grantAdmin(user.sub, input);
   }
 }
