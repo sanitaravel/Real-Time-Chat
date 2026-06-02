@@ -216,13 +216,13 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Terminate all active subscription connections for that user within 5 seconds
     - _Requirements: 14.6, 14.7, 14.8, 14.10_
 
-- [ ] 17. Add `role` column and single-owner index to `room_memberships`
-  - [ ] 17.1 Add `room_role` enum type and `role` column to `RoomMembershipEntity`
+- [x] 17. Add `role` column and single-owner index to `room_memberships`
+  - [x] 17.1 Add `room_role` enum type and `role` column to `RoomMembershipEntity`
     - Create a new TypeORM migration adding `room_role` enum (`'owner'`, `'admin'`, `'member'`) and `role` column with default `'member'`
     - Backfill existing memberships: set `role = 'owner'` where `user_id = chat_rooms.owner_id` for each room
     - Update `RoomMembershipEntity` to include the `role` field typed as the enum
     - _Requirements: 15.1_
-  - [ ] 17.2 Add partial unique index for single-owner enforcement
+  - [x] 17.2 Add partial unique index for single-owner enforcement
     - Create `room_memberships_single_owner_idx` as `UNIQUE (room_id) WHERE role = 'owner'`
     - This enforces at the database level that each room has exactly one owner
     - _Requirements: 15.1, 16.7_

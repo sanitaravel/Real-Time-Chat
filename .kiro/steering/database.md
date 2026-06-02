@@ -17,13 +17,55 @@ This rule exists because hand-written migrations are error-prone, skip the diff-
 
 ### Generating a migration
 
-Run this command from the service root (where `package.json` lives):
+**A running PostgreSQL instance is required** for the TypeORM CLI to diff entity definitions against the current schema. Before generating a migration, spin up a temporary PostgreSQL container, run all existing migrations against it, then generate the new migration.
+
+#### Step-by-step procedure
+
+1. **Start a temporary PostgreSQL container:**
 
 ```bash
-npx typeorm migration:generate src/migrations/<MigrationName> -d src/data-source.ts
+docker run --name typeorm-migration-pg -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=migration_gen -p 5433:5432 -d postgres:17-alpine
 ```
 
-The CLI compares the current entity definitions against the last applied migration state and generates the precise SQL diff. Review the generated file before committing — do not blindly apply it.
+Use port `5433` to avoid collisions with any locally running PostgreSQL.
+
+2. **Wait for the container to be ready:**
+
+```bash
+docker exec typeorm-migration-pg pg_isready -U postgres
+```
+
+Retry until the output shows "accepting connections".
+
+3. **Run all existing migrations** against the temporary database (from the service root):
+
+```bash
+npx typeorm migration:run -d src/data-source.ts
+```
+
+Set `DATABASE_URL` for this command:
+
+```bash
+set DATABASE_URL=postgresql://postgres:postgres@localhost:5433/migration_gen& npx typeorm migration:run -d src/data-source.ts
+```
+
+4. **Generate the new migration:**
+
+```bash
+set DATABASE_URL=postgresql://postgres:postgres@localhost:5433/migration_gen& npx typeorm migration:generate src/migrations/<MigrationName> -d src/data-source.ts
+```
+
+5. **Stop and remove the temporary container:**
+
+```bash
+docker stop typeorm-migration-pg & docker rm typeorm-migration-pg
+```
+
+6. **Review the generated migration file** before committing — do not blindly apply it.
+
+#### Why this matters
+
+The CLI compares the current entity definitions against the last applied migration state and generates the precise SQL diff. Without a live database it cannot perform this comparison and will fail. A temporary container ensures the migration is always generated correctly without depending on a persistent local database.
 
 ### Running migrations
 
