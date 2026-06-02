@@ -240,15 +240,15 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Update target's `role` from `'admin'` to `'member'`; return updated `RoomMembership`
     - Return `FORBIDDEN` if caller is not owner; return `BAD_USER_INPUT` if target is not an Admin; return `NOT_FOUND` if target is not a member
     - _Requirements: 15.6, 15.7, 15.8, 15.9, 15.10_
-  - [ ]* 18.3 Write property test for role modification round-trip (Property 12)
+  - [x] 18.3 Write property test for role modification round-trip (Property 12)
     - **Property 12: Role Modification Round-Trip (Grant/Revoke Admin)**
     - **Validates: Requirements 15.2, 15.6**
     - For any member, grant then revoke returns role to 'member'; for any admin, revoke then grant returns role to 'admin'
-  - [ ]* 18.4 Write property test for owner-only role modification authorization (Property 13)
+  - [x] 18.4 Write property test for owner-only role modification authorization (Property 13)
     - **Property 13: Owner-Only Role Modification Authorization**
     - **Validates: Requirements 15.3, 15.7, 16.3**
     - For any non-owner caller, grantAdmin/revokeAdmin/transferOwnership is rejected with authorization error
-  - [ ]* 18.5 Write unit tests for grantAdmin/revokeAdmin edge cases
+  - [x] 18.5 Write unit tests for grantAdmin/revokeAdmin edge cases
     - Test: grantAdmin targeting existing Admin returns CONFLICT
     - Test: grantAdmin targeting Owner returns BAD_USER_INPUT
     - Test: grantAdmin targeting non-member returns NOT_FOUND

@@ -7,7 +7,7 @@ import { it as fcIt } from '@fast-check/jest';
 import { TOMBSTONE_SENTINEL_UUID } from '@real-time-chat/shared';
 import { RoomsService } from './rooms.service';
 import { ChatRoomEntity } from './entities/chat-room.entity';
-import { RoomMembershipEntity } from './entities/room-membership.entity';
+import { RoomMembershipEntity, RoomRole } from './entities/room-membership.entity';
 import { InvitationEntity } from './entities/invitation.entity';
 import { RoomSequenceEntity } from '../messages/entities/room-sequence.entity';
 import { MessageEntity } from '../messages/entities/message.entity';
@@ -463,6 +463,45 @@ describe('RoomsService', () => {
         service.grantAdmin(ownerId, validInput),
       ).rejects.toMatchObject({
         extensions: { code: 'CONFLICT' },
+      });
+    });
+  });
+
+  // ─── revokeAdmin ────────────────────────────────────────────────────────
+
+  describe('revokeAdmin', () => {
+    const ownerId = '550e8400-e29b-41d4-a716-446655440001';
+    const targetId = '550e8400-e29b-41d4-a716-446655440002';
+    const roomId = '660e8400-e29b-41d4-a716-446655440000';
+
+    const validInput = { roomId, userId: targetId };
+
+    it('throws BAD_USER_INPUT when target is not an Admin (regular member) (Req 15.8)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'owner' };
+      const targetMembership = { roomId, userId: targetId, role: 'member' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)
+        .mockResolvedValueOnce(targetMembership);
+
+      await expect(
+        service.revokeAdmin(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    });
+
+    it('throws NOT_FOUND when target is not a member of the room (Req 15.10)', async () => {
+      const callerMembership = { roomId, userId: ownerId, role: 'owner' };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        service.revokeAdmin(ownerId, validInput),
+      ).rejects.toMatchObject({
+        extensions: { code: 'NOT_FOUND' },
       });
     });
   });
@@ -1279,4 +1318,360 @@ describe('Property 10: Account Deletion Cleans Up Memberships (Ownership-Gating)
       expect(mockManager.createQueryBuilder).toHaveBeenCalledTimes(3);
     },
   );
+});
+
+
+// ── Property-Based Tests: Role Modification Round-Trip (Grant/Revoke Admin) ──
+// Feature: real-time-chat, Property 12: Role Modification Round-Trip (Grant/Revoke Admin)
+// Validates: Requirements 15.2, 15.6
+
+describe('Property 12: Role Modification Round-Trip (Grant/Revoke Admin)', () => {
+  let service: RoomsService;
+
+  const ownerId = '550e8400-e29b-41d4-a716-446655440001';
+
+  /** Mock membership repository returned by getRepository */
+  const mockMembershipRepo: Record<string, jest.Mock> = {
+    findOne: jest.fn(),
+    save: jest.fn(),
+  };
+
+  /** Mock DataSource that returns the membership repository */
+  const mockDataSource = {
+    transaction: jest.fn(),
+    getRepository: jest.fn().mockReturnValue(mockMembershipRepo),
+  };
+
+  /** Mock Redis client */
+  const mockRedisClient = {
+    publish: jest.fn().mockResolvedValue(1),
+  };
+
+  /** Mock UserServiceClient */
+  const mockUserServiceClient = {
+    userExists: jest.fn().mockResolvedValue(true),
+  };
+
+  /** Mock FileService */
+  const mockFileService = {
+    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    mockDataSource.getRepository.mockReturnValue(mockMembershipRepo);
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        RoomsService,
+        { provide: DataSource, useValue: mockDataSource },
+        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+        { provide: UserServiceClient, useValue: mockUserServiceClient },
+        { provide: FileService, useValue: mockFileService },
+      ],
+    }).compile();
+
+    service = module.get<RoomsService>(RoomsService);
+  });
+
+  // ── Property: For any member, grantAdmin then revokeAdmin returns role to 'member' ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'for any member, grant then revoke returns role to member',
+    async (targetId: string, generatedRoomId: string) => {
+      // Use a stable owner and generated target/room to test the round-trip
+      const testRoomId = generatedRoomId;
+
+      // Setup: caller is the room owner
+      const callerMembership = { roomId: testRoomId, userId: ownerId, role: RoomRole.OWNER };
+
+      // Setup: target starts as a 'member'
+      const targetMembership = {
+        roomId: testRoomId,
+        userId: targetId,
+        role: RoomRole.MEMBER,
+        joinedAt: new Date(),
+      };
+
+      // Step 1: grantAdmin — target is currently 'member'
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)   // caller lookup
+        .mockResolvedValueOnce(targetMembership);  // target lookup
+
+      // save returns the target with role updated to 'admin'
+      mockMembershipRepo.save.mockImplementation(
+        async (membership: Record<string, unknown>) => ({ ...membership }),
+      );
+
+      const afterGrant = await service.grantAdmin(ownerId, {
+        roomId: testRoomId,
+        userId: targetId,
+      });
+
+      expect(afterGrant.role).toBe(RoomRole.ADMIN);
+
+      // Step 2: revokeAdmin — target is now 'admin'
+      const adminMembership = {
+        roomId: testRoomId,
+        userId: targetId,
+        role: RoomRole.ADMIN,
+        joinedAt: new Date(),
+      };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(adminMembership);  // target lookup
+
+      mockMembershipRepo.save.mockImplementation(
+        async (membership: Record<string, unknown>) => ({ ...membership }),
+      );
+
+      const afterRevoke = await service.revokeAdmin(ownerId, {
+        roomId: testRoomId,
+        userId: targetId,
+      });
+
+      // Round-trip complete: role should be back to 'member'
+      expect(afterRevoke.role).toBe(RoomRole.MEMBER);
+    },
+  );
+
+  // ── Property: For any admin, revokeAdmin then grantAdmin returns role to 'admin' ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'for any admin, revoke then grant returns role to admin',
+    async (targetId: string, generatedRoomId: string) => {
+      const testRoomId = generatedRoomId;
+
+      // Setup: caller is the room owner
+      const callerMembership = { roomId: testRoomId, userId: ownerId, role: RoomRole.OWNER };
+
+      // Setup: target starts as an 'admin'
+      const adminMembership = {
+        roomId: testRoomId,
+        userId: targetId,
+        role: RoomRole.ADMIN,
+        joinedAt: new Date(),
+      };
+
+      // Step 1: revokeAdmin — target is currently 'admin'
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)  // caller lookup
+        .mockResolvedValueOnce(adminMembership);  // target lookup
+
+      mockMembershipRepo.save.mockImplementation(
+        async (membership: Record<string, unknown>) => ({ ...membership }),
+      );
+
+      const afterRevoke = await service.revokeAdmin(ownerId, {
+        roomId: testRoomId,
+        userId: targetId,
+      });
+
+      expect(afterRevoke.role).toBe(RoomRole.MEMBER);
+
+      // Step 2: grantAdmin — target is now 'member'
+      const memberMembership = {
+        roomId: testRoomId,
+        userId: targetId,
+        role: RoomRole.MEMBER,
+        joinedAt: new Date(),
+      };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership)   // caller lookup
+        .mockResolvedValueOnce(memberMembership);  // target lookup
+
+      mockMembershipRepo.save.mockImplementation(
+        async (membership: Record<string, unknown>) => ({ ...membership }),
+      );
+
+      const afterGrant = await service.grantAdmin(ownerId, {
+        roomId: testRoomId,
+        userId: targetId,
+      });
+
+      // Round-trip complete: role should be back to 'admin'
+      expect(afterGrant.role).toBe(RoomRole.ADMIN);
+    },
+  );
+});
+
+
+// ── Property-Based Tests: Owner-Only Role Modification Authorization ─────────
+// Feature: real-time-chat, Property 13: Owner-Only Role Modification Authorization
+// Validates: Requirements 15.3, 15.7, 16.3
+
+describe('Property 13: Owner-Only Role Modification Authorization', () => {
+  let service: RoomsService;
+
+  /** Mock membership repository returned by getRepository */
+  const mockMembershipRepo: Record<string, jest.Mock> = {
+    findOne: jest.fn(),
+    save: jest.fn(),
+  };
+
+  /** Mock DataSource that returns the membership repository */
+  const mockDataSource = {
+    transaction: jest.fn(),
+    getRepository: jest.fn().mockReturnValue(mockMembershipRepo),
+  };
+
+  /** Mock Redis client */
+  const mockRedisClient = {
+    publish: jest.fn().mockResolvedValue(1),
+  };
+
+  /** Mock UserServiceClient */
+  const mockUserServiceClient = {
+    userExists: jest.fn().mockResolvedValue(true),
+  };
+
+  /** Mock FileService */
+  const mockFileService = {
+    storeAvatar: jest.fn().mockResolvedValue('http://localhost:3000/uploads/avatars/test.jpg'),
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    mockDataSource.getRepository.mockReturnValue(mockMembershipRepo);
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        RoomsService,
+        { provide: DataSource, useValue: mockDataSource },
+        { provide: REDIS_CLIENT, useValue: mockRedisClient },
+        { provide: UserServiceClient, useValue: mockUserServiceClient },
+        { provide: FileService, useValue: mockFileService },
+      ],
+    }).compile();
+
+    service = module.get<RoomsService>(RoomsService);
+  });
+
+  // ── Property: Non-owner callers (Admin or Member) are rejected by grantAdmin ──
+
+  fcIt.prop(
+    [
+      fc.uuid(),
+      fc.uuid(),
+      fc.uuid(),
+      fc.constantFrom(RoomRole.ADMIN, RoomRole.MEMBER),
+    ],
+    { numRuns: 100 },
+  )(
+    'grantAdmin rejects any non-owner caller with FORBIDDEN (Req 15.3)',
+    async (callerId: string, targetId: string, roomId: string, callerRole: RoomRole) => {
+      // Setup: caller is NOT the owner (either admin or member)
+      const callerMembership = { roomId, userId: callerId, role: callerRole };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership);
+
+      // save should NOT be called — no role modification
+      mockMembershipRepo.save.mockClear();
+
+      await expect(
+        service.grantAdmin(callerId, { roomId, userId: targetId }),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+
+      // Verify no membership was modified
+      expect(mockMembershipRepo.save).not.toHaveBeenCalled();
+    },
+  );
+
+  // ── Property: Non-owner callers (Admin or Member) are rejected by revokeAdmin ──
+
+  fcIt.prop(
+    [
+      fc.uuid(),
+      fc.uuid(),
+      fc.uuid(),
+      fc.constantFrom(RoomRole.ADMIN, RoomRole.MEMBER),
+    ],
+    { numRuns: 100 },
+  )(
+    'revokeAdmin rejects any non-owner caller with FORBIDDEN (Req 15.7)',
+    async (callerId: string, targetId: string, roomId: string, callerRole: RoomRole) => {
+      // Setup: caller is NOT the owner (either admin or member)
+      const callerMembership = { roomId, userId: callerId, role: callerRole };
+
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(callerMembership);
+
+      // save should NOT be called — no role modification
+      mockMembershipRepo.save.mockClear();
+
+      await expect(
+        service.revokeAdmin(callerId, { roomId, userId: targetId }),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+
+      // Verify no membership was modified
+      expect(mockMembershipRepo.save).not.toHaveBeenCalled();
+    },
+  );
+
+  // ── Property: Non-member callers are also rejected by grantAdmin ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'grantAdmin rejects callers who are not room members with FORBIDDEN',
+    async (callerId: string, targetId: string, roomId: string) => {
+      // Setup: caller has no membership at all
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(null);
+
+      mockMembershipRepo.save.mockClear();
+
+      await expect(
+        service.grantAdmin(callerId, { roomId, userId: targetId }),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+
+      expect(mockMembershipRepo.save).not.toHaveBeenCalled();
+    },
+  );
+
+  // ── Property: Non-member callers are also rejected by revokeAdmin ──
+
+  fcIt.prop(
+    [fc.uuid(), fc.uuid(), fc.uuid()],
+    { numRuns: 100 },
+  )(
+    'revokeAdmin rejects callers who are not room members with FORBIDDEN',
+    async (callerId: string, targetId: string, roomId: string) => {
+      // Setup: caller has no membership at all
+      (mockMembershipRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(null);
+
+      mockMembershipRepo.save.mockClear();
+
+      await expect(
+        service.revokeAdmin(callerId, { roomId, userId: targetId }),
+      ).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+
+      expect(mockMembershipRepo.save).not.toHaveBeenCalled();
+    },
+  );
+
+  // ── Property: transferOwnership rejects non-owner callers (Req 16.3) ──
+  // Note: transferOwnership is not yet implemented (Task 19.1).
+  // This test will be enabled once the method is available.
+
+  it.todo('transferOwnership rejects any non-owner caller with FORBIDDEN (Req 16.3) — pending implementation of Task 19.1');
 });
