@@ -20,6 +20,7 @@ import { FileService } from '../file/file.service';
 import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
 import { DeleteAccountInput } from './dto/delete-account.input';
+import { RoomOwnershipService } from './room-ownership.service';
 import { REDIS_CLIENT } from '../auth/redis.provider';
 import {
   MaxCodepointsConstraint,
@@ -79,6 +80,7 @@ describe('UsersService', () => {
   let mockAuthService: { signToken: jest.Mock; revokeUser: jest.Mock };
   let mockFileService: { storeAvatar: jest.Mock };
   let mockRedis: { publish: jest.Mock };
+  let mockRoomOwnershipService: { checkBlockingRooms: jest.Mock };
 
   beforeEach(async () => {
     // QueryBuilder mock — returns null by default (no existing user)
@@ -109,12 +111,18 @@ describe('UsersService', () => {
       publish: jest.fn().mockResolvedValue(1),
     };
 
+    // AI-generated: mock RoomOwnershipService — defaults to no blocking rooms
+    mockRoomOwnershipService = {
+      checkBlockingRooms: jest.fn().mockResolvedValue({ blockedRoomIds: [] }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: getRepositoryToken(UserEntity), useValue: mockRepo },
         { provide: AuthService, useValue: mockAuthService },
         { provide: FileService, useValue: mockFileService },
+        { provide: RoomOwnershipService, useValue: mockRoomOwnershipService },
         { provide: REDIS_CLIENT, useValue: mockRedis },
       ],
     }).compile();
@@ -1190,7 +1198,7 @@ describe('UsersService', () => {
     // ── Requirement 14.1: successful deletion ─────────────────────────────
 
     describe('successful deletion with correct password (Req 14.1)', () => {
-      it('returns true on successful account deletion', async () => {
+      it('returns DeleteAccountResult with success: true on successful account deletion', async () => {
         const plainPassword = 'Password1!';
         const hash = await bcrypt.hash(plainPassword, 12);
         const user = makeUser({ passwordHash: hash });
@@ -1198,7 +1206,8 @@ describe('UsersService', () => {
 
         const result = await service.deleteAccount(user.id, makeDeleteInput(plainPassword));
 
-        expect(result).toBe(true);
+        expect(result.success).toBe(true);
+        expect(result.blockedByRoomIds).toBeUndefined();
       });
 
       it('calls repository.remove to permanently delete the UserEntity (Req 14.1)', async () => {

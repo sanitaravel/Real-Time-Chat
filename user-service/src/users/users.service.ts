@@ -22,6 +22,8 @@ import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
 import { UpdateProfileInput } from './dto/update-profile.input';
 import { DeleteAccountInput } from './dto/delete-account.input';
+import { DeleteAccountResult } from './models/delete-account-result.model';
+import { RoomOwnershipService } from './room-ownership.service';
 import { REDIS_CLIENT } from '../auth/redis.provider';
 import { REDIS_USER_DELETED_CHANNEL_PREFIX } from '@real-time-chat/shared';
 
@@ -46,6 +48,7 @@ export class UsersService {
     private readonly userRepository: Repository<UserEntity>,
     private readonly authService: AuthService,
     private readonly fileService: FileService,
+    private readonly roomOwnershipService: RoomOwnershipService,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
@@ -293,19 +296,20 @@ export class UsersService {
    *    Throw `UNAUTHENTICATED` if the user no longer exists (defensive — concurrent deletion).
    * 2. Verify `password` against the stored bcrypt hash.
    *    Throw `UNAUTHENTICATED` on mismatch (do not reveal which field is wrong).
-   * 3. Delete the `UserEntity` from the database.
-   * 4. Add `userId` to the Redis denylist so future JWTs are rejected.
-   * 5. Publish `user:deleted:{userId}` event to Redis so Chat_Service can react.
-   * 6. Return `true` on success.
+   * 3. Check room ownership — if user owns rooms with other members, block deletion.
+   * 4. Delete the `UserEntity` from the database.
+   * 5. Add `userId` to the Redis denylist so future JWTs are rejected.
+   * 6. Publish `user:deleted:{userId}` event to Redis so Chat_Service can react.
+   * 7. Return `DeleteAccountResult { success: true }` on success.
    *
    * @param userId - The authenticated user's UUID (from JWT subject).
    * @param input - Contains the current password for verification.
-   * @returns `true` on successful account deletion.
+   * @returns `DeleteAccountResult` indicating success or blocked status with room IDs.
    * @throws GraphQLError `UNAUTHENTICATED` if password is incorrect or user not found.
    *
-   * Requirements: 14.1, 14.2, 14.3, 14.4, 14.5
+   * Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.9, 18.1, 18.2, 18.4, 18.5
    */
-  async deleteAccount(userId: string, input: DeleteAccountInput): Promise<boolean> {
+  async deleteAccount(userId: string, input: DeleteAccountInput): Promise<DeleteAccountResult> {
     // AI-generated: Step 1 — load the user; treat not-found as UNAUTHENTICATED (no existence leakage)
     const user = await this.userRepository.findOne({ where: { id: userId } });
     if (!user) {
@@ -324,18 +328,35 @@ export class UsersService {
       });
     }
 
-    // AI-generated: Step 3 — permanently delete the UserEntity (Req 14.1)
+    // AI-generated: Step 3 — check room ownership gating (Req 14.9, 18.1, 18.2, 18.4, 18.5)
+    // Before any destructive operations, query Chat Service DB for rooms where user is owner
+    // AND room has other members. If blocking rooms exist, return failure with room IDs.
+    const ownershipCheck = await this.roomOwnershipService.checkBlockingRooms(userId);
+    if (ownershipCheck.blockedRoomIds.length > 0) {
+      this.logger.warn(
+        `Account deletion blocked for user ${userId}: owns rooms with other members: [${ownershipCheck.blockedRoomIds.join(', ')}]`,
+      );
+      const result = new DeleteAccountResult();
+      result.success = false;
+      result.blockedByRoomIds = ownershipCheck.blockedRoomIds;
+      return result;
+    }
+
+    // AI-generated: Step 4 — permanently delete the UserEntity (Req 14.1)
+    // User owns no rooms OR only rooms where they're the sole member — proceed with deletion
     await this.userRepository.remove(user);
     this.logger.log(`User account permanently deleted: ${userId}`);
 
-    // AI-generated: Step 4 — add userId to Redis denylist (Req 14.1, 14.5)
+    // AI-generated: Step 5 — add userId to Redis denylist (Req 14.1, 14.5)
     await this.authService.revokeUser(userId);
 
-    // AI-generated: Step 5 — publish user:deleted:{userId} event so Chat_Service can react (Req 14.4)
+    // AI-generated: Step 6 — publish user:deleted:{userId} event so Chat_Service can react (Req 14.4)
     const channel = `${REDIS_USER_DELETED_CHANNEL_PREFIX}:${userId}`;
     await this.redis.publish(channel, userId);
     this.logger.log(`Published ${channel} event to Redis`);
 
-    return true;
+    const result = new DeleteAccountResult();
+    result.success = true;
+    return result;
   }
 }

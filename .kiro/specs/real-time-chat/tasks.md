@@ -303,8 +303,8 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Test: member removing anyone returns FORBIDDEN
     - _Requirements: 17.4, 17.5, 17.6, 17.7, 17.8_
 
-- [ ] 21. Implement account deletion ownership gating
-  - [ ] 21.1 Update `deleteAccount` mutation in User Service to check room ownership
+- [x] 21. Implement account deletion ownership gating
+  - [x] 21.1 Update `deleteAccount` mutation in User Service to check room ownership
     - Before performing any destructive operations, query Chat Service (or shared DB) for rooms where user is owner AND room has other members
     - If blocking rooms exist: return `DeleteAccountResult { success: false, blockedByRoomIds: [...] }` and do NOT delete any data
     - If user owns rooms with no other members (sole member): proceed with deletion; Chat Service will auto-delete those empty rooms

@@ -4,6 +4,7 @@ import { UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { AuthPayload } from './models/auth-payload.model';
 import { UserModel } from './models/user.model';
+import { DeleteAccountResult } from './models/delete-account-result.model';
 import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
 import { UpdateProfileInput } from './dto/update-profile.input';
@@ -112,21 +113,25 @@ export class UsersResolver {
    * - The userId is added to the Redis denylist (future JWTs are rejected).
    * - A `user:deleted:{userId}` event is published on Redis for Chat_Service.
    *
+   * On blocked (user owns rooms with other members):
+   * - Returns `DeleteAccountResult { success: false, blockedByRoomIds: [...] }`.
+   * - No data is deleted or modified.
+   *
    * @param currentUser - The authenticated user's JWT payload.
    * @param input - Contains the current password for verification.
-   * @returns `true` on successful account deletion.
+   * @returns `DeleteAccountResult` indicating success or blocked status.
    *
-   * Requirements: 14.1, 14.2, 14.3, 14.4, 14.5
+   * Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.9, 18.1, 18.2, 18.4, 18.5
    */
   @UseGuards(JwtAuthGuard)
-  @Mutation(() => Boolean, {
+  @Mutation(() => DeleteAccountResult, {
     description:
-      'Permanently delete the authenticated user account. Requires the current password. Returns true on success.',
+      'Permanently delete the authenticated user account. Requires the current password. Returns success status and blocking room IDs if deletion is gated.',
   })
   async deleteAccount(
     @CurrentUser() currentUser: JwtPayload,
     @Args('input') input: DeleteAccountInput,
-  ): Promise<boolean> {
+  ): Promise<DeleteAccountResult> {
     return this.usersService.deleteAccount(currentUser.sub, input);
   }
 

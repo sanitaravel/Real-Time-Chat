@@ -21,6 +21,9 @@ import * as Joi from 'joi';
           .default('development'),
         PORT: Joi.number().default(3000),
         DATABASE_URL: Joi.string().required(),
+        CHAT_SERVICE_DATABASE_URL: Joi.string().default(
+          'postgresql://postgres:postgres@localhost:5432/chat_service',
+        ),
         JWT_SECRET: Joi.string().min(1).required().messages({
           'string.empty': 'JWT_SECRET must not be empty — service cannot start without a signing secret.',
           'any.required': 'JWT_SECRET is required — service cannot start without a signing secret.',
