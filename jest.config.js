@@ -42,6 +42,7 @@ const config = {
   // Module name mapper for workspace packages
   moduleNameMapper: {
     '^@real-time-chat/shared(.*)$': '<rootDir>/shared/src$1',
+    '^graphql-upload/(.*)$': '<rootDir>/test/mocks/graphql-upload.mock.js',
   },
 
   // ts-jest configuration
@@ -51,6 +52,8 @@ const config = {
       {
         tsconfig: {
           allowJs: true,
+          experimentalDecorators: true,
+          emitDecoratorMetadata: true,
         },
       },
     ],

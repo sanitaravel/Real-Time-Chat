@@ -20,14 +20,14 @@ export class UserModel {
   username!: string;
 
   /** The user's optional email address. */
-  @Field({ nullable: true })
+  @Field(() => String, { nullable: true })
   email!: string | null;
 
   /** The user's optional bio (≤ 300 Unicode codepoints). */
-  @Field({ nullable: true })
+  @Field(() => String, { nullable: true })
   bio!: string | null;
 
   /** The user's optional avatar URL. */
-  @Field({ nullable: true })
+  @Field(() => String, { nullable: true })
   avatarUrl!: string | null;
 }

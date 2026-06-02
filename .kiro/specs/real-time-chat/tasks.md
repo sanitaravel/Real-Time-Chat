@@ -324,18 +324,18 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
 - [x] 22. Checkpoint — Role management and ownership gating
   - Ensure all new role management, ownership transfer, remove member, and account deletion gating tests pass, ask the user if questions arise.
 
-- [ ] 23. Write integration tests for role management and ownership features
-  - [ ]* 23.1 Write integration tests for grantAdmin/revokeAdmin (real PostgreSQL via testcontainers)
+- [x] 23. Write integration tests for role management and ownership features
+  - [x] 23.1 Write integration tests for grantAdmin/revokeAdmin (real PostgreSQL via testcontainers)
     - Success path: owner grants admin to member, revokes admin back to member
     - Authorization error paths: non-owner attempts grant/revoke
     - Edge cases: grant to existing admin (CONFLICT), revoke from non-admin (BAD_USER_INPUT)
     - _Requirements: 15.2, 15.3, 15.6, 15.7_
-  - [ ]* 23.2 Write integration tests for transferOwnership (real PostgreSQL via testcontainers)
+  - [x] 23.2 Write integration tests for transferOwnership (real PostgreSQL via testcontainers)
     - Success path: owner transfers to member, verify both roles updated atomically
     - Atomicity verification: concurrent transfer attempts produce consistent state (single owner)
     - Authorization error path: non-owner caller returns FORBIDDEN
     - _Requirements: 16.2, 16.3, 16.7_
-  - [ ]* 23.3 Write integration tests for removeMember (real PostgreSQL via testcontainers)
+  - [x] 23.3 Write integration tests for removeMember (real PostgreSQL via testcontainers)
     - Owner removes admin: success
     - Owner removes member: success
     - Admin removes member: success
@@ -343,7 +343,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Member removes anyone: FORBIDDEN
     - Verify subscription delivery stops after removal
     - _Requirements: 17.2, 17.3, 17.4, 17.5, 17.10_
-  - [ ]* 23.4 Write integration tests for account deletion with ownership gating (real PostgreSQL via testcontainers)
+  - [x] 23.4 Write integration tests for account deletion with ownership gating (real PostgreSQL via testcontainers)
     - Deletion blocked when owning rooms with other members (verify error includes room IDs)
     - Deletion succeeds when owning only empty rooms (verify rooms are deleted)
     - Deletion succeeds when owning no rooms

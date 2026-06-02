@@ -568,20 +568,22 @@ export class RoomsService {
         [roomId, callerId, targetId],
       );
 
-      // Set target's role to 'owner' (design: step 2)
-      await manager
-        .createQueryBuilder()
-        .update(RoomMembershipEntity)
-        .set({ role: RoomRole.OWNER })
-        .where('room_id = :roomId AND user_id = :targetId', { roomId, targetId })
-        .execute();
-
-      // Set caller's role to 'member' — NOT admin (design: step 3, Req 16.2)
+      // Demote caller from 'owner' to 'member' FIRST to satisfy the single-owner
+      // partial unique index (room_memberships_single_owner_idx) before promoting the target.
+      // (design: step 2, Req 16.2)
       await manager
         .createQueryBuilder()
         .update(RoomMembershipEntity)
         .set({ role: RoomRole.MEMBER })
         .where('room_id = :roomId AND user_id = :callerId', { roomId, callerId })
+        .execute();
+
+      // Set target's role to 'owner' (design: step 3)
+      await manager
+        .createQueryBuilder()
+        .update(RoomMembershipEntity)
+        .set({ role: RoomRole.OWNER })
+        .where('room_id = :roomId AND user_id = :targetId', { roomId, targetId })
         .execute();
 
       // Update chat_rooms.owner_id to target's user ID (design: step 4)
