@@ -117,7 +117,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
   - [x] 10.1 Implement `createRoom` mutation
     - Validate room name (non-empty, ≤ 100 chars, not whitespace-only); create `ChatRoomEntity` and `RoomMembershipEntity`; create `RoomSequenceEntity` row; set `ownerId`
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
-  - [ ] 10.2 Implement `inviteUser` mutation
+  - [x] 10.2 Implement `inviteUser` mutation
     - Verify requester is a member; verify target user exists (via User Service gRPC/HTTP call or shared DB); create `InvitationEntity` and `RoomMembershipEntity`
     - Return authorization error if requester is not a member; return conflict error if target is already a member; return not-found/validation error for invalid target user ID
     - Publish `user:memberships:{userId}` event on Redis so active subscriptions pick up the new room
