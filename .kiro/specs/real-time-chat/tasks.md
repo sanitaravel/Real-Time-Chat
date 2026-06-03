@@ -378,7 +378,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Configure Apollo Client with HTTP and WebSocket links pointing to User Service and Chat Service
     - Implement `AuthProvider`: store JWT in `sessionStorage`; check expiry before rendering any chat view; redirect to login if absent or expired
     - _Requirements: 9.2, 9.9_
-  - [ ] 24.2 Implement registration and login pages
+  - [x] 24.2 Implement registration and login pages
     - Registration form: submit to `register` mutation; display inline validation errors
     - Login form: on success store JWT and redirect only after full success; on failure display error inline without clearing username field
     - _Requirements: 9.1, 9.2, 9.3_
