@@ -387,7 +387,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Implement `RoomList` displaying rooms the authenticated user is a member of
     - On room select, load the 50 most recent messages via `messageHistory` query (no additional subscription)
     - _Requirements: 9.4, 9.5_
-  - [ ] 24.4 Implement `MessagePane` and `SendBar`
+  - [x] 24.4 Implement `MessagePane` and `SendBar`
     - Append incoming subscription messages in sequence number order without page reload
     - Disable send button while mutation is in flight; display inline error and re-enable on failure
     - _Requirements: 9.6, 9.7_
@@ -400,6 +400,13 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - On successful `deleteAccount`, clear JWT and all session state from `sessionStorage` and redirect to login; on error, display inline without clearing session
     - On account deletion blocked error, display the list of owned room IDs that must be transferred
     - _Requirements: 9.10, 14.11, 14.12, 18.6_
+  - [ ] 24.7 Implement `CreateRoomDialog` with button in room list sidebar
+    - Add a "Create Room" button at the bottom of the room list column
+    - On click, open a dialog/modal with a room name input (1–100 chars, non-empty, not whitespace-only)
+    - Submit via `createRoom` mutation; on success, add the new room to the room list and auto-select it
+    - Display inline validation errors for empty/whitespace-only/too-long names; display mutation errors inline
+    - Disable the create button while the mutation is in flight
+    - _Requirements: 4.1, 4.2, 4.3_
 
 - [ ] 25. Checkpoint — Frontend
 
@@ -407,11 +414,11 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
 
 - [ ] 26. Write end-to-end test
 
-  - [ ]\* 26.1 Write E2E test: two-user real-time delivery flow
+  - [ ]* 26.1 Write E2E test: two-user real-time delivery flow
     - Create two users, create a room, invite the second user, send a message as the first user, assert the second user receives the identical message via subscription within 2 seconds
     - Use `testcontainers` or a Docker Compose test profile with real PostgreSQL and Redis
     - _Requirements: 11.3_
-  - [ ]\* 26.2 Write E2E test: subscription reconnection
+  - [ ]* 26.2 Write E2E test: subscription reconnection
     - Drop the WebSocket connection, reconnect, assert messages sent during the disconnect gap are retrievable via history query and not re-delivered via subscription
     - _Requirements: 9.10_
 

@@ -51,6 +51,38 @@ export const MY_ROOMS_QUERY = gql`
   }
 `;
 
+/**
+ * Mutation to send a message to a chat room.
+ */
+export const SEND_MESSAGE_MUTATION = gql`
+  mutation SendMessage($input: SendMessageInput!) {
+    sendMessage(input: $input) {
+      id
+      roomId
+      senderId
+      text
+      sequenceNumber
+      createdAt
+    }
+  }
+`;
+
+/** Input type for the sendMessage mutation */
+export interface SendMessageInput {
+  readonly roomId: string;
+  readonly text: string;
+}
+
+/** Variables for the SendMessage mutation */
+export interface SendMessageVariables {
+  readonly input: SendMessageInput;
+}
+
+/** Response shape for the SendMessage mutation */
+export interface SendMessageData {
+  readonly sendMessage: ChatMessage;
+}
+
 /** Shape of a Message received via subscription or history query */
 export interface ChatMessage {
   readonly id: string;

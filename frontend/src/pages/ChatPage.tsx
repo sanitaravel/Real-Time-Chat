@@ -1,44 +1,27 @@
-// AI-generated: Main chat page with room list, message pane, and subscription management
+// AI-generated: Main chat page with room list, message pane, send bar, and subscription management
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { MessageList } from '../components/MessageList';
+import { useCallback, useState } from 'react';
+import { MessagePane } from '../components/MessagePane';
 import { RoomList } from '../components/RoomList';
+import { SendBar } from '../components/SendBar';
 import { SubscriptionErrorBanner } from '../components/SubscriptionErrorBanner';
-import type { ChatMessage, ChatRoom } from '../graphql/chat';
+import type { ChatRoom } from '../graphql/chat';
 import { useSubscriptionManager } from '../hooks/useSubscriptionManager';
 
 /**
  * Main chat page component.
- * Displays room list on the left, message pane on the right.
+ * Displays room list on the left, message pane and send bar on the right.
  * Opens a single subscription at mount that covers all rooms.
  * On room select, loads the 50 most recent messages via messageHistory query.
  *
- * Validates: Requirements 9.4, 9.5
+ * Validates: Requirements 9.4, 9.5, 9.6, 9.7
  */
 export function ChatPage() {
   const [selectedRoom, setSelectedRoom] = useState<ChatRoom | null>(null);
-  const [liveMessages, setLiveMessages] = useState<ChatMessage[]>([]);
   const { hasError, errorMessage, subscribe } = useSubscriptionManager();
-  const liveMessagesRef = useRef<ChatMessage[]>([]);
-
-  // Keep ref in sync with state for use in the subscription handler
-  useEffect(() => {
-    liveMessagesRef.current = liveMessages;
-  }, [liveMessages]);
-
-  // Subscribe to incoming messages from the subscription manager
-  useEffect(() => {
-    const unsubscribe = subscribe((message: ChatMessage) => {
-      setLiveMessages((prev) => [...prev, message]);
-    });
-    return unsubscribe;
-  }, [subscribe]);
 
   const handleRoomSelect = useCallback((room: ChatRoom) => {
     setSelectedRoom(room);
-    // Clear live messages when switching rooms to avoid stale messages
-    // They will be repopulated from the subscription as new ones arrive
-    setLiveMessages([]);
   }, []);
 
   return (
@@ -65,10 +48,11 @@ export function ChatPage() {
                   </p>
                 )}
               </header>
-              <MessageList
+              <MessagePane
                 roomId={selectedRoom.id}
-                liveMessages={liveMessages}
+                subscribe={subscribe}
               />
+              <SendBar roomId={selectedRoom.id} />
             </>
           ) : (
             <div className="flex-1 flex items-center justify-center text-gray-400 dark:text-gray-500">
