@@ -1,4 +1,4 @@
-# Frontend
+# Real Time Chat — Frontend
 
 React SPA built with Vite, Apollo Client, and Tailwind CSS. Communicates with User Service and Chat Service via GraphQL over HTTP and WebSocket.
 
