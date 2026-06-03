@@ -22,7 +22,7 @@ const AppDataSource = new DataSource({
     process.env['DATABASE_URL'] ??
     'postgresql://postgres:postgres@localhost:5432/user_service',
   entities: [UserEntity, ResetTokenEntity],
-  migrations: [__dirname + '/migrations/*.ts'],
+  migrations: [__dirname + '/migrations/*.{ts,js}'],
   // Never use synchronize in any environment — always use migrations.
   synchronize: false,
   logging: process.env['NODE_ENV'] !== 'test',

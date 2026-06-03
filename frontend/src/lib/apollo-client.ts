@@ -15,13 +15,16 @@ import { createClient, type Client } from 'graphql-ws';
 import { getToken } from './auth';
 
 /** User Service GraphQL HTTP endpoint */
-const USER_SERVICE_HTTP_URL = 'http://localhost:4001/graphql';
+const USER_SERVICE_HTTP_URL =
+  import.meta.env.VITE_USER_SERVICE_URL || 'http://localhost:4001/graphql';
 
 /** Chat Service GraphQL HTTP endpoint */
-const CHAT_SERVICE_HTTP_URL = 'http://localhost:5001/graphql';
+const CHAT_SERVICE_HTTP_URL =
+  import.meta.env.VITE_CHAT_SERVICE_URL || 'http://localhost:5001/graphql';
 
 /** Chat Service WebSocket endpoint for subscriptions */
-const CHAT_SERVICE_WS_URL = 'ws://localhost:5001/graphql';
+const CHAT_SERVICE_WS_URL =
+  import.meta.env.VITE_CHAT_SERVICE_WS_URL || 'ws://localhost:5001/graphql';
 
 /** Maximum number of reconnection attempts before giving up */
 const WS_MAX_RETRY_ATTEMPTS = Infinity;

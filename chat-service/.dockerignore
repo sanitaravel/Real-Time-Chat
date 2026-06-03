@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+.env
+*.spec.ts
+test
+npm-debug.log*

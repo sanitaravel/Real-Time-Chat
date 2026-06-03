@@ -1,0 +1,153 @@
+# AI-generated: Docker Compose orchestration for the real-time-chat monorepo
+# Implements requirements 10.1–10.6
+
+services:
+  # ─── Infrastructure ────────────────────────────────────────────────────────────
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  # ─── Migrations ────────────────────────────────────────────────────────────────
+  # Init containers that run TypeORM migrations before backend services start.
+  # Backend services depend on these with condition: service_completed_successfully
+  # so they will NOT start if migrations fail (Req 10.4, 10.5).
+
+  user-service-migration:
+    build:
+      context: .
+      dockerfile: user-service/Dockerfile
+      target: build
+    command: ["node", "-e", "require('./dist/data-source').default.initialize().then(ds => ds.runMigrations()).then(() => process.exit(0)).catch(e => { console.error(e); process.exit(1); })"]
+    working_dir: /app/user-service
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/user_service
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  chat-service-migration:
+    build:
+      context: .
+      dockerfile: chat-service/Dockerfile
+      target: build
+    command: ["node", "-e", "require('./dist/data-source').default.initialize().then(ds => ds.runMigrations()).then(() => process.exit(0)).catch(e => { console.error(e); process.exit(1); })"]
+    working_dir: /app/chat-service
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/chat_service
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ─── Backend Services ──────────────────────────────────────────────────────────
+
+  user-service:
+    build:
+      context: .
+      dockerfile: user-service/Dockerfile
+    deploy:
+      replicas: 2
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/user_service
+      CHAT_SERVICE_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/chat_service
+      JWT_SECRET: local-dev-jwt-secret-at-least-32-characters-long
+      PORT: "4000"
+      REDIS_URL: redis://redis:6379
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+      SMTP_USER: ""
+      SMTP_PASS: ""
+      SMTP_FROM: no-reply@chat.local
+      FILE_STORAGE_PATH: /app/uploads
+      FILE_STORAGE_BASE_URL: http://localhost:3000/api/user/uploads
+      NODE_ENV: production
+    depends_on:
+      user-service-migration:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:4000/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 0s
+
+  chat-service:
+    build:
+      context: .
+      dockerfile: chat-service/Dockerfile
+    deploy:
+      replicas: 2
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/chat_service
+      USER_SERVICE_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/user_service
+      JWT_SECRET: local-dev-jwt-secret-at-least-32-characters-long
+      PORT: "5000"
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+    depends_on:
+      chat-service-migration:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5000/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 0s
+
+  # ─── Frontend ──────────────────────────────────────────────────────────────────
+  # Nginx serves the static SPA and reverse-proxies /api/user → user-service:4000
+  # and /api/chat → chat-service:5000. This allows 2 replicas of each backend
+  # service with Docker's internal DNS round-robin, without port conflicts on the host.
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_USER_SERVICE_URL: /api/user/graphql
+        VITE_CHAT_SERVICE_URL: /api/chat/graphql
+        VITE_CHAT_SERVICE_WS_URL: ws://localhost:3000/api/chat/graphql
+    ports:
+      - "3000:80"
+    depends_on:
+      user-service:
+        condition: service_healthy
+      chat-service:
+        condition: service_healthy
+
+volumes:
+  pgdata:

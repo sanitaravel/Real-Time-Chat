@@ -31,7 +31,7 @@ const AppDataSource = new DataSource({
     MessageEntity,
     RoomSequenceEntity,
   ],
-  migrations: [__dirname + '/migrations/*.ts'],
+  migrations: [__dirname + '/migrations/*.{ts,js}'],
   // Never use synchronize in any environment — always use migrations.
   synchronize: false,
   logging: process.env['NODE_ENV'] !== 'test',
