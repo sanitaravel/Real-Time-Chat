@@ -90,7 +90,7 @@ export class SubscriptionsService implements OnModuleDestroy {
     const membershipRepo = this.dataSource.getRepository(RoomMembershipEntity);
     const memberships = await membershipRepo.find({
       where: { userId },
-      select: ['roomId'],
+      select: { roomId: true },
     });
 
     const roomIds = new Set(memberships.map((m) => m.roomId));

@@ -87,7 +87,7 @@ import { UsersModule } from './users/users.module';
       introspection: true,
       // AI-generated: Expose the HTTP request in the GraphQL context for resolvers
       context: ({ req }: { req: unknown }) => ({ req }),
-      formatError: (error) => ({
+      formatError: (error: { message: string; extensions?: Record<string, unknown> }) => ({
         message: error.message,
         extensions: {
           code: error.extensions?.['code'] ?? 'INTERNAL_SERVER_ERROR',

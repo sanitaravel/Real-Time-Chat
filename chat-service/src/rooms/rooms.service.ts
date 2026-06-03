@@ -71,7 +71,7 @@ export class RoomsService {
       .getRepository(RoomMembershipEntity)
       .find({
         where: { userId },
-        relations: ['room'],
+        relations: { room: true },
       });
 
     return memberships.map((m) => m.room);

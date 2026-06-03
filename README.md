@@ -133,6 +133,47 @@ Time:         Z s
 All suites show green "PASS" indicators. Property-based tests (using `fast-check`) run a minimum of 100 iterations per property and report "Property passed after N tests" on success. If any test fails, Jest reports the failing assertion and — for property tests — the shrunk counterexample that triggered the failure.
 
 
+## Docker Build Notes
+
+### Native Bindings and Cross-Platform Builds
+
+Several frontend dependencies (Vite/Rolldown, LightningCSS, Tailwind CSS Oxide) ship **platform-specific native binaries** as optional npm dependencies. When you run `npm install` on Windows, only the Windows binaries are resolved into `package-lock.json`. When Docker then runs the install inside an Alpine Linux container, the Linux musl binaries are missing.
+
+**Solution:** The `frontend/package.json` includes explicit `optionalDependencies` for the Linux musl binaries:
+
+```json
+"optionalDependencies": {
+  "@rolldown/binding-linux-x64-musl": "1.0.3",
+  "@tailwindcss/oxide-linux-x64-musl": "4.3.0",
+  "lightningcss-linux-x64-musl": "1.32.0"
+}
+```
+
+If you upgrade Vite, Tailwind CSS, or their transitive dependencies, check whether the native binding versions need updating too. Run `npm ls rolldown lightningcss @tailwindcss/oxide --workspace=frontend` to find the current versions.
+
+### Stale Docker Layer Cache
+
+After changing any `package.json` or `package-lock.json`, Docker may serve cached layers from a previous build. If you see runtime errors like `Cannot find module 'apollo-server-core'` or similar dependency resolution failures inside the container, rebuild without cache:
+
+```bash
+docker compose build --no-cache
+```
+
+Or target a single service:
+
+```bash
+docker compose build --no-cache chat-service
+```
+
+### TypeScript 6.x Compatibility
+
+This project uses TypeScript 6.x, which deprecates:
+
+- `"moduleResolution": "node"` (now called `node10`) — use `"Node16"` instead.
+- `"baseUrl"` — use explicit `"rootDir"` where needed.
+
+If you see `TS5107` or `TS5101` errors during the build, check that no `tsconfig.json` in the project still uses the deprecated options.
+
 ## Trade-Offs and Limitations
 
 ### Sequence Number Strategy
