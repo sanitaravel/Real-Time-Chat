@@ -18,8 +18,8 @@ Migrate the frontend from unstyled BEM-class markup to Tailwind CSS v4 utility c
     - Remove any other global CSS files in `frontend/src/` that could conflict
     - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
-- [ ] 2. Style authentication pages
-  - [ ] 2.1 Style LoginPage with Tailwind utilities
+- [x] 2. Style authentication pages
+  - [x] 2.1 Style LoginPage with Tailwind utilities
     - Replace all BEM class names in `frontend/src/pages/LoginPage.tsx` with Tailwind utility classes
     - Apply centered card layout (min-h-screen, flex, max-w-[480px], padding, shadow, border)
     - Add input styling (borders, padding, focus ring), button styling (bg-blue-600, hover, disabled states)
@@ -29,7 +29,7 @@ Migrate the frontend from unstyled BEM-class markup to Tailwind CSS v4 utility c
     - Preserve all existing accessibility attributes (`htmlFor`/`id`, `role="alert"`)
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 9.1, 9.3, 10.3, 11.1, 11.2, 12.2_
 
-  - [ ] 2.2 Style RegisterPage with Tailwind utilities
+  - [x] 2.2 Style RegisterPage with Tailwind utilities
     - Replace all BEM class names in `frontend/src/pages/RegisterPage.tsx` with Tailwind utility classes
     - Apply identical card layout, input, button, and error styling as LoginPage
     - Ensure optional email field has the same focus ring and border treatment as required fields
