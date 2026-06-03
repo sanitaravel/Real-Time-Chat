@@ -20,6 +20,9 @@ export class Message {
   senderId!: string;
 
   @Field()
+  senderName!: string;
+
+  @Field()
   text!: string;
 
   @Field(() => Int)

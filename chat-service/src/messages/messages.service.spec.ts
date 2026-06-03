@@ -67,17 +67,18 @@ describe('MessagesService', () => {
     text: 'Hello, world!',
   };
   const senderId = '22222222-2222-2222-2222-222222222222';
+  const senderName = 'testuser';
 
   describe('sendMessage', () => {
     it('throws FORBIDDEN if sender is not a room member', async () => {
       mockMembershipRepo.findOne.mockResolvedValue(null);
 
-      await expect(service.sendMessage(senderId, validInput)).rejects.toThrow(
+      await expect(service.sendMessage(senderId, senderName, validInput)).rejects.toThrow(
         GraphQLError,
       );
 
       try {
-        await service.sendMessage(senderId, validInput);
+        await service.sendMessage(senderId, senderName, validInput);
       } catch (error) {
         expect(error).toBeInstanceOf(GraphQLError);
         expect((error as GraphQLError).extensions?.['code']).toBe('FORBIDDEN');
@@ -138,7 +139,7 @@ describe('MessagesService', () => {
 
       mockBrokerService.publishMessage.mockResolvedValue(undefined);
 
-      const result = await service.sendMessage(senderId, validInput);
+      const result = await service.sendMessage(senderId, senderName, validInput);
 
       expect(result.id).toBe(savedMessage.id);
       expect(result.sequenceNumber).toBe(1);
@@ -212,12 +213,12 @@ describe('MessagesService', () => {
         ),
       );
 
-      await expect(service.sendMessage(senderId, validInput)).rejects.toThrow(
+      await expect(service.sendMessage(senderId, senderName, validInput)).rejects.toThrow(
         GraphQLError,
       );
 
       try {
-        await service.sendMessage(senderId, validInput);
+        await service.sendMessage(senderId, senderName, validInput);
       } catch (error) {
         expect((error as GraphQLError).extensions?.['code']).toBe(
           'SERVICE_UNAVAILABLE',
@@ -244,12 +245,12 @@ describe('MessagesService', () => {
         },
       );
 
-      await expect(service.sendMessage(senderId, validInput)).rejects.toThrow(
+      await expect(service.sendMessage(senderId, senderName, validInput)).rejects.toThrow(
         GraphQLError,
       );
 
       try {
-        await service.sendMessage(senderId, validInput);
+        await service.sendMessage(senderId, senderName, validInput);
       } catch (error) {
         expect((error as GraphQLError).extensions?.['code']).toBe('NOT_FOUND');
       }
@@ -471,6 +472,7 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
     async (n: number, roomId: string, senderId: string, initialSeq: number) => {
       // Simulate the serialized counter maintained by SELECT ... FOR UPDATE
       let currentSeq = initialSeq;
+      const senderName = 'testuser';
 
       // All senders are members of the room
       mockMembershipRepo.findOne.mockResolvedValue({
@@ -538,7 +540,7 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
 
       // Execute N sends concurrently (simulating concurrent clients)
       const sendPromises = Array.from({ length: n }, (_, i) =>
-        service.sendMessage(senderId, { roomId, text: `Message ${i}` }),
+        service.sendMessage(senderId, senderName, { roomId, text: `Message ${i}` }),
       );
 
       const results = await Promise.all(sendPromises);
@@ -645,7 +647,7 @@ describe('Property 1: Message Sequence Number Uniqueness and Monotonicity', () =
 
       // Execute N sends from different senders
       const sendPromises = senders.map((sender, i) =>
-        service.sendMessage(sender, {
+        service.sendMessage(sender, 'user', {
           roomId,
           text: `Message from sender ${i}`,
         }),

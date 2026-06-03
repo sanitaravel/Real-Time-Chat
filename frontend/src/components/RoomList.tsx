@@ -60,7 +60,7 @@ export function RoomList({ selectedRoomId, onRoomSelect }: RoomListProps) {
         {rooms.map((room) => (
           <li key={room.id}>
             <button
-              className={`w-full text-left px-3 py-2 rounded-md min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+              className={`w-full text-left px-3 py-2 min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                 selectedRoomId === room.id
                   ? 'bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-100 hover:bg-blue-100 dark:hover:bg-blue-900'
                   : 'hover:bg-gray-200 dark:hover:bg-gray-700'

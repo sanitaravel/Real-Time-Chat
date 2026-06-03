@@ -122,7 +122,7 @@ export function MessagePane({ roomId, subscribe }: MessagePaneProps) {
         {allMessages.map((message) => (
           <li key={message.id} className="mb-2">
             <span className="font-semibold text-gray-900 dark:text-gray-100 mr-2">
-              {message.senderId}
+              {message.senderName}
             </span>
             <span className="text-gray-800 dark:text-gray-200">{message.text}</span>
             <time

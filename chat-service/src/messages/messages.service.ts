@@ -42,6 +42,7 @@ export class MessagesService {
    * Sends a message to a chat room with atomic sequence number assignment.
    *
    * @param senderId - UUID of the authenticated user sending the message.
+   * @param senderName - Username of the authenticated user (from JWT).
    * @param input - Validated input containing roomId and text.
    * @returns The persisted Message with its assigned sequence number.
    * @throws GraphQLError with FORBIDDEN if sender is not a room member.
@@ -51,6 +52,7 @@ export class MessagesService {
    */
   async sendMessage(
     senderId: string,
+    senderName: string,
     input: SendMessageInput,
   ): Promise<Message> {
     const { roomId, text } = input;
@@ -95,6 +97,7 @@ export class MessagesService {
       const message = manager.create(MessageEntity, {
         roomId,
         senderId,
+        senderName,
         text,
         sequenceNumber: String(newSeq),
       });
@@ -106,6 +109,7 @@ export class MessagesService {
       id: savedMessage.id,
       roomId: savedMessage.roomId,
       senderId: savedMessage.senderId,
+      senderName: savedMessage.senderName,
       text: savedMessage.text,
       sequenceNumber: parseInt(savedMessage.sequenceNumber, 10),
       createdAt: savedMessage.createdAt.toISOString(),
@@ -173,6 +177,7 @@ export class MessagesService {
     model.id = entity.id;
     model.roomId = entity.roomId;
     model.senderId = entity.senderId;
+    model.senderName = entity.senderName;
     model.text = entity.text;
     model.sequenceNumber = parseInt(entity.sequenceNumber, 10);
     model.createdAt = entity.createdAt;

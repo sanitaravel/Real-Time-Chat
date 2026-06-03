@@ -1,6 +1,6 @@
 // AI-generated: MessageList component that loads and displays messages for a selected room
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLazyQuery } from '@apollo/client';
 import {
   MESSAGE_HISTORY_QUERY,
@@ -29,24 +29,21 @@ interface MessageListProps {
  * Validates: Requirement 9.5 (load most recent 50 messages on room select)
  */
 export function MessageList({ roomId, liveMessages }: MessageListProps) {
-  const [historyMessages, setHistoryMessages] = useState<ChatMessage[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const [loadHistory, { loading, error }] = useLazyQuery<
+  const [loadHistory, { loading, error, data }] = useLazyQuery<
     MessageHistoryData,
     MessageHistoryVariables
   >(MESSAGE_HISTORY_QUERY, {
     fetchPolicy: 'network-only',
-    onCompleted: (data) => {
-      setHistoryMessages(data.messageHistory);
-    },
   });
 
   // Load messages when the room changes
   useEffect(() => {
-    setHistoryMessages([]);
     loadHistory({ variables: { roomId, limit: MESSAGE_LOAD_LIMIT } });
   }, [roomId, loadHistory]);
+
+  const historyMessages = data?.messageHistory ?? [];
 
   // Merge history and live messages, deduplicate by ID, sort by sequence number
   const allMessages = mergeMessages(historyMessages, liveMessages, roomId);
@@ -56,7 +53,7 @@ export function MessageList({ roomId, liveMessages }: MessageListProps) {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [allMessages.length]);
 
-  if (loading && historyMessages.length === 0) {
+  if (loading && !data) {
     return (
       <div className="flex-1 flex items-center justify-center overflow-y-auto p-4" role="log" aria-label="Messages">
         <p className="text-gray-400 dark:text-gray-500">Loading messages...</p>
@@ -89,7 +86,7 @@ export function MessageList({ roomId, liveMessages }: MessageListProps) {
       <ul>
         {allMessages.map((message) => (
           <li key={message.id} className="mb-2">
-            <span className="font-semibold text-gray-900 dark:text-gray-100 mr-2">{message.senderId}</span>
+            <span className="font-semibold text-gray-900 dark:text-gray-100 mr-2">{message.senderName}</span>
             <span className="text-gray-800 dark:text-gray-200">{message.text}</span>
             <time className="text-xs text-gray-400 dark:text-gray-500 ml-2" dateTime={message.createdAt}>
               {formatTime(message.createdAt)}

@@ -69,6 +69,6 @@ export class MessagesResolver {
     @CurrentUser() user: JwtPayload,
     @Args('input') input: SendMessageInput,
   ): Promise<Message> {
-    return this.messagesService.sendMessage(user.sub, input);
+    return this.messagesService.sendMessage(user.sub, user.username, input);
   }
 }

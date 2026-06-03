@@ -53,6 +53,13 @@ export class MessageEntity {
   @Column({ name: 'sender_id', type: 'uuid' })
   senderId!: string;
 
+  /**
+   * Display name of the sender at the time the message was sent.
+   * Stored denormalized to avoid cross-service lookups for display.
+   */
+  @Column({ name: 'sender_name', type: 'varchar', length: 50 })
+  senderName!: string;
+
   /** The message body text (1–4000 characters). */
   @Column({ type: 'text' })
   text!: string;

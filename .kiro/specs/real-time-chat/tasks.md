@@ -400,7 +400,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - On successful `deleteAccount`, clear JWT and all session state from `sessionStorage` and redirect to login; on error, display inline without clearing session
     - On account deletion blocked error, display the list of owned room IDs that must be transferred
     - _Requirements: 9.10, 14.11, 14.12, 18.6_
-  - [ ] 24.7 Implement `CreateRoomDialog` with button in room list sidebar
+  - [x] 24.7 Implement `CreateRoomDialog` with button in room list sidebar
     - Add a "Create Room" button at the bottom of the room list column
     - On click, open a dialog/modal with a room name input (1–100 chars, non-empty, not whitespace-only)
     - Submit via `createRoom` mutation; on success, add the new room to the room list and auto-select it

@@ -12,6 +12,7 @@ export const MESSAGE_RECEIVED_SUBSCRIPTION = gql`
       id
       roomId
       senderId
+      senderName
       text
       sequenceNumber
       createdAt
@@ -29,6 +30,7 @@ export const MESSAGE_HISTORY_QUERY = gql`
       id
       roomId
       senderId
+      senderName
       text
       sequenceNumber
       createdAt
@@ -60,12 +62,38 @@ export const SEND_MESSAGE_MUTATION = gql`
       id
       roomId
       senderId
+      senderName
       text
       sequenceNumber
       createdAt
     }
   }
 `;
+
+/**
+ * Mutation to create a new chat room.
+ */
+export const CREATE_ROOM_MUTATION = gql`
+  mutation CreateRoom($input: CreateRoomInput!) {
+    createRoom(input: $input) {
+      id
+      name
+      description
+      avatarUrl
+      ownerId
+    }
+  }
+`;
+
+/** Variables for the CreateRoom mutation */
+export interface CreateRoomVariables {
+  readonly input: { readonly name: string };
+}
+
+/** Response shape for the CreateRoom mutation */
+export interface CreateRoomData {
+  readonly createRoom: ChatRoom;
+}
 
 /** Input type for the sendMessage mutation */
 export interface SendMessageInput {
@@ -88,6 +116,7 @@ export interface ChatMessage {
   readonly id: string;
   readonly roomId: string;
   readonly senderId: string;
+  readonly senderName: string;
   readonly text: string;
   readonly sequenceNumber: number;
   readonly createdAt: string;

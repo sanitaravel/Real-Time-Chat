@@ -19,6 +19,9 @@ export interface BrokerMessageEvent {
    */
   readonly senderId: string;
 
+  /** Display name of the sender at the time the message was sent */
+  readonly senderName: string;
+
   /** The text content of the message */
   readonly text: string;
 

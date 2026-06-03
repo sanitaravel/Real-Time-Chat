@@ -341,6 +341,7 @@ export class SubscriptionsService implements OnModuleDestroy {
     message.id = event.id;
     message.roomId = event.roomId;
     message.senderId = event.senderId;
+    message.senderName = event.senderName;
     message.text = event.text;
     message.sequenceNumber = event.sequenceNumber;
     message.createdAt = new Date(event.createdAt);

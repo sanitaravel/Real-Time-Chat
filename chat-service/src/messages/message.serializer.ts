@@ -28,6 +28,7 @@ export class MessageSerializer {
       id: message.id,
       roomId: message.roomId,
       senderId: message.senderId,
+      senderName: message.senderName,
       text: message.text,
       sequenceNumber:
         typeof message.sequenceNumber === 'string'
@@ -51,6 +52,7 @@ export class MessageSerializer {
       id: event.id,
       roomId: event.roomId,
       senderId: event.senderId,
+      senderName: event.senderName,
       text: event.text,
       sequenceNumber: Number(event.sequenceNumber),
       createdAt: event.createdAt,

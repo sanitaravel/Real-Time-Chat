@@ -1,6 +1,7 @@
 // AI-generated: Main chat page with room list, message pane, send bar, and subscription management
 
 import { useCallback, useState } from 'react';
+import { CreateRoomDialog } from '../components/CreateRoomDialog';
 import { MessagePane } from '../components/MessagePane';
 import { RoomList } from '../components/RoomList';
 import { SendBar } from '../components/SendBar';
@@ -36,6 +37,9 @@ export function ChatPage() {
             selectedRoomId={selectedRoom?.id ?? null}
             onRoomSelect={handleRoomSelect}
           />
+          <div className="p-2 border-t border-gray-200 dark:border-gray-700">
+            <CreateRoomDialog onRoomCreated={handleRoomSelect} />
+          </div>
         </aside>
         <main className="flex-1 flex flex-col overflow-hidden">
           {selectedRoom ? (
