@@ -1,6 +1,6 @@
 // AI-generated: Main chat page with room list, message pane, send bar, and subscription management
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CreateRoomDialog } from '../components/CreateRoomDialog';
 import { MessagePane } from '../components/MessagePane';
 import { RoomDetailsDialog } from '../components/RoomDetailsDialog';
@@ -23,7 +23,7 @@ import { useSubscriptionManager } from '../hooks/useSubscriptionManager';
 export function ChatPage() {
   const [selectedRoom, setSelectedRoom] = useState<ChatRoom | null>(null);
   const [lastMessages, setLastMessages] = useState<Map<string, ChatMessage>>(new Map());
-  const { hasError, errorMessage, subscribe } = useSubscriptionManager();
+  const { hasError, errorMessage, isReconnecting, subscribe } = useSubscriptionManager();
 
   const handleRoomSelect = useCallback((room: ChatRoom) => {
     setSelectedRoom(room);
@@ -47,7 +47,10 @@ export function ChatPage() {
 
   return (
     <div className="flex flex-col h-screen bg-white dark:bg-gray-900">
-      {hasError && errorMessage && (
+      {isReconnecting && (
+        <SubscriptionErrorBanner isReconnecting />
+      )}
+      {hasError && errorMessage && !isReconnecting && (
         <SubscriptionErrorBanner message={errorMessage} />
       )}
       <div className="flex flex-col md:flex-row flex-1 overflow-hidden">

@@ -610,6 +610,9 @@ function MembersTab({ room }: { room: ChatRoom }) {
 
 // ── Member Row ───────────────────────────────────────────────────────────────
 
+/** Tombstone sentinel UUID used for deleted users */
+const TOMBSTONE_SENTINEL_UUID = '00000000-0000-0000-0000-000000000000';
+
 function MemberRow({
   member,
   callerRole,
@@ -624,13 +627,16 @@ function MemberRow({
   onAction: (action: 'grant' | 'revoke' | 'transfer' | 'remove', member: RoomMember) => void;
 }) {
   const roleBadge = getRoleBadge(member.role);
+  const isDeletedUser = member.userId === TOMBSTONE_SENTINEL_UUID;
 
-  // Resolve username from userId via the User Service
+  // Resolve username from userId via the User Service (skip for deleted users)
   const { data: userData } = useQuery<UserByIdData, UserByIdVariables>(
     USER_BY_ID_QUERY,
-    { variables: { id: member.userId } },
+    { variables: { id: member.userId }, skip: isDeletedUser },
   );
-  const username = userData?.userById?.username ?? member.userId.slice(0, 8) + '…';
+  const username = isDeletedUser
+    ? 'Deleted user'
+    : userData?.userById?.username ?? 'Deleted user';
 
   // Permission matrix for actions:
   // Owner: can promote/demote/transfer/remove any non-owner, non-self member

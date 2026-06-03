@@ -40,7 +40,7 @@ import { UsersModule } from './users/users.module';
         PORT: Joi.number().default(3000),
         DATABASE_URL: Joi.string().required(),
         CHAT_SERVICE_DATABASE_URL: Joi.string().default(
-          'postgresql://postgres:postgres@localhost:5432/chat_service',
+          'postgresql://postgres:postgres@localhost:5433/chat_service',
         ),
         JWT_SECRET: Joi.string().min(1).required().messages({
           'string.empty':

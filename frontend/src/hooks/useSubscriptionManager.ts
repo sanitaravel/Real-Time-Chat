@@ -1,4 +1,4 @@
-// AI-generated: Hook that manages a single messageReceived subscription for the authenticated user
+// AI-generated: Hook that manages a single messageReceived subscription for the authenticated user with reconnection support
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSubscription } from '@apollo/client';
@@ -9,6 +9,7 @@ import {
   type MessageReceivedVariables,
 } from '../graphql/chat';
 import { decodeTokenPayload } from '../lib/auth';
+import { onWsConnectionStateChange, type WsConnectionState } from '../lib/apollo-client';
 import { useAuth } from '../providers/AuthProvider';
 
 /**
@@ -24,6 +25,8 @@ export interface SubscriptionManagerState {
   readonly hasError: boolean;
   /** Error message if subscription failed */
   readonly errorMessage: string | null;
+  /** Whether the subscription is currently reconnecting */
+  readonly isReconnecting: boolean;
   /** Subscribe to incoming messages; returns an unsubscribe function */
   readonly subscribe: (handler: MessageHandler) => () => void;
 }
@@ -34,13 +37,16 @@ export interface SubscriptionManagerState {
  * Opens the subscription when mounted with a valid token, covering all rooms
  * the user is a member of. Distributes incoming messages to registered handlers.
  * Displays an error indicator if the subscription fails to open.
+ * Tracks reconnection state and shows a reconnecting indicator on unexpected disconnects.
+ * On successful reconnect, resumes receiving messages from all rooms without user action.
  *
- * Validates: Requirements 9.5
+ * Validates: Requirements 9.5, 9.10
  */
 export function useSubscriptionManager(): SubscriptionManagerState {
   const { token } = useAuth();
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isReconnecting, setIsReconnecting] = useState(false);
   const handlersRef = useRef<Set<MessageHandler>>(new Set());
 
   // Extract user ID from the JWT token
@@ -52,6 +58,30 @@ export function useSubscriptionManager(): SubscriptionManagerState {
     return () => {
       handlersRef.current.delete(handler);
     };
+  }, []);
+
+  // Listen for WebSocket connection state changes
+  useEffect(() => {
+    const unsubscribe = onWsConnectionStateChange((state: WsConnectionState) => {
+      switch (state) {
+        case 'connected':
+          setIsReconnecting(false);
+          setHasError(false);
+          setErrorMessage(null);
+          break;
+        case 'reconnecting':
+          setIsReconnecting(true);
+          setHasError(false);
+          setErrorMessage(null);
+          break;
+        case 'disconnected':
+          setIsReconnecting(false);
+          setHasError(true);
+          setErrorMessage('Connection lost');
+          break;
+      }
+    });
+    return unsubscribe;
   }, []);
 
   // Open the single subscription for the authenticated user
@@ -93,7 +123,7 @@ export function useSubscriptionManager(): SubscriptionManagerState {
     }
   }, [token, userId]);
 
-  return { hasError, errorMessage, subscribe };
+  return { hasError, errorMessage, isReconnecting, subscribe };
 }
 
 /**

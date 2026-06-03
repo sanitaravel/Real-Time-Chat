@@ -217,7 +217,7 @@ describe('Property 16: Account Deletion Ownership Gating', () => {
         // Assert: user:deleted event was published to Redis
         expect(mockRedis.publish).toHaveBeenCalledWith(
           `user:deleted:${userId}`,
-          userId,
+          JSON.stringify({ userId }),
         );
 
         // Clear call history for next iteration
@@ -258,7 +258,7 @@ describe('Property 16: Account Deletion Ownership Gating', () => {
         // Assert: Redis event published
         expect(mockRedis.publish).toHaveBeenCalledWith(
           `user:deleted:${userId}`,
-          userId,
+          JSON.stringify({ userId }),
         );
 
         // Clear call history for next iteration
@@ -474,7 +474,7 @@ describe('deleteAccount gating logic — unit tests', () => {
     // Assert: user:deleted event published (Chat Service will auto-delete sole-member rooms)
     expect(mockRedis.publish).toHaveBeenCalledWith(
       `user:deleted:${USER_ID}`,
-      USER_ID,
+      JSON.stringify({ userId: USER_ID }),
     );
   });
 
@@ -502,7 +502,7 @@ describe('deleteAccount gating logic — unit tests', () => {
     expect(mockAuthService.revokeUser).toHaveBeenCalledWith(USER_ID);
     expect(mockRedis.publish).toHaveBeenCalledWith(
       `user:deleted:${USER_ID}`,
-      USER_ID,
+      JSON.stringify({ userId: USER_ID }),
     );
   });
 

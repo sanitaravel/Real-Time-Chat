@@ -362,7 +362,7 @@ export class UsersService {
 
     // AI-generated: Step 6 — publish user:deleted:{userId} event so Chat_Service can react (Req 14.4)
     const channel = `${REDIS_USER_DELETED_CHANNEL_PREFIX}:${userId}`;
-    await this.redis.publish(channel, userId);
+    await this.redis.publish(channel, JSON.stringify({ userId }));
     this.logger.log(`Published ${channel} event to Redis`);
 
     const result = new DeleteAccountResult();

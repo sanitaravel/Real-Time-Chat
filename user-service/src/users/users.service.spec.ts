@@ -1285,7 +1285,7 @@ describe('UsersService', () => {
 
         expect(mockRedis.publish).toHaveBeenCalledWith(
           `user:deleted:${user.id}`,
-          user.id,
+          JSON.stringify({ userId: user.id }),
         );
       });
 
@@ -1437,7 +1437,7 @@ describe('UsersService', () => {
 
         expect(mockRedis.publish).toHaveBeenCalledWith(
           `user:deleted:${specificId}`,
-          specificId,
+          JSON.stringify({ userId: specificId }),
         );
       });
     });

@@ -725,11 +725,11 @@ export class RoomsService {
         )
         .execute();
 
-      // Step 2: Update all messages authored by the user: set sender_id to tombstone sentinel (Req 14.8)
+      // Step 2: Update all messages authored by the user: set sender_id to tombstone sentinel and sender_name to "Deleted user" (Req 14.8)
       await manager
         .createQueryBuilder()
         .update(MessageEntity)
-        .set({ senderId: TOMBSTONE_SENTINEL_UUID })
+        .set({ senderId: TOMBSTONE_SENTINEL_UUID, senderName: 'Deleted user' })
         .where('sender_id = :userId', { userId })
         .execute();
 

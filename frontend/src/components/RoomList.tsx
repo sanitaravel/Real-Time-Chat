@@ -1,6 +1,6 @@
 // AI-generated: RoomList component displaying rooms with last message preview
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useQuery } from '@apollo/client';
 import {
   MESSAGE_HISTORY_QUERY,

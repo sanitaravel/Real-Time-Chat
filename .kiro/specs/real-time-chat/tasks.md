@@ -372,7 +372,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Deletion succeeds when owning no rooms
     - _Requirements: 14.9, 14.10, 18.1, 18.2, 18.3, 18.4_
 
-- [ ] 24. Implement the React/Apollo Client Frontend
+- [x] 24. Implement the React/Apollo Client Frontend
 
   - [x] 24.1 Set up React app with Apollo Client, routing, and `AuthProvider`
     - Configure Apollo Client with HTTP and WebSocket links pointing to User Service and Chat Service
@@ -395,7 +395,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Invite dialog: username/ID lookup + `inviteUser` mutation; display not-found error inline
     - Profile page: bio and avatar update form using `updateProfile` mutation
     - _Requirements: 9.8, 3.6, 3.8_
-  - [ ] 24.6 Implement subscription reconnection logic and account deletion redirect
+  - [x] 24.6 Implement subscription reconnection logic and account deletion redirect
     - On unexpected subscription disconnect, attempt reconnect and display reconnecting indicator; on restore, resume all room messages without user action
     - On successful `deleteAccount`, clear JWT and all session state from `sessionStorage` and redirect to login; on error, display inline without clearing session
     - On account deletion blocked error, display the list of owned room IDs that must be transferred

@@ -38,7 +38,7 @@ export class RoomOwnershipService implements OnModuleDestroy {
 
     const chatDbUrl = this.configService.get<string>(
       'CHAT_SERVICE_DATABASE_URL',
-      'postgresql://postgres:postgres@localhost:5432/chat_service',
+      'postgresql://postgres:postgres@localhost:5433/chat_service',
     );
 
     this.chatDataSource = new DataSource({

@@ -1,20 +1,25 @@
 // AI-generated: ProfilePage component for updating user bio and avatar URL
 
-import { useMutation, useQuery } from '@apollo/client';
+import { useApolloClient, useMutation, useQuery } from '@apollo/client';
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { getToken, decodeTokenPayload } from '../lib/auth';
+import { Link, useNavigate } from 'react-router-dom';
+import { getToken, decodeTokenPayload, clearAllSessionState } from '../lib/auth';
 import {
   CHANGE_PASSWORD_MUTATION,
+  DELETE_ACCOUNT_MUTATION,
   UPDATE_PROFILE_MUTATION,
   USER_BY_ID_QUERY,
   type ChangePasswordData,
   type ChangePasswordVariables,
+  type DeleteAccountData,
+  type DeleteAccountVariables,
   type UpdateProfileData,
   type UpdateProfileVariables,
   type UserByIdData,
   type UserByIdVariables,
 } from '../graphql/user';
+import { useAuth } from '../providers/AuthProvider';
+import { MY_ROOMS_QUERY, type MyRoomsData } from '../graphql/chat';
 
 /** Maximum bio length in Unicode codepoints */
 const MAX_BIO_CODEPOINTS = 300;
@@ -307,6 +312,9 @@ export function ProfilePage() {
 
         {/* Change Password Section */}
         <ChangePasswordSection />
+
+        {/* Delete Account Section */}
+        <DeleteAccountSection />
       </div>
     </div>
   );
@@ -535,6 +543,186 @@ function ChangePasswordSection() {
           {changingPassword ? 'Changing...' : 'Change Password'}
         </button>
       </form>
+    </div>
+  );
+}
+
+/**
+ * Resolves a room ID to its name by reading from the Apollo cache.
+ * Returns null if the room is not found in cache.
+ */
+function getRoomNameFromCache(
+  client: ReturnType<typeof useApolloClient>,
+  roomId: string,
+): string | null {
+  try {
+    const data = client.readQuery<MyRoomsData>({ query: MY_ROOMS_QUERY });
+    if (data?.myRooms) {
+      const room = data.myRooms.find((r) => r.id === roomId);
+      return room?.name ?? null;
+    }
+  } catch {
+    // Cache miss — room data not loaded
+  }
+  return null;
+}
+
+/**
+ * Delete account section displayed on the profile page.
+ * Requires the user's current password for confirmation.
+ * On success, clears ALL session state and redirects to login.
+ * On blocked error (ownership gating), displays the list of blocking room IDs.
+ * On other errors, displays the error inline without clearing the session.
+ *
+ * Validates: Requirements 14.11, 14.12, 18.6
+ */
+function DeleteAccountSection() {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+  const apolloClient = useApolloClient();
+  const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [blockedRoomIds, setBlockedRoomIds] = useState<string[] | null>(null);
+  const [showConfirmation, setShowConfirmation] = useState(false);
+
+  const [deleteAccount, { loading: deleting, error: deleteMutationError }] =
+    useMutation<DeleteAccountData, DeleteAccountVariables>(DELETE_ACCOUNT_MUTATION);
+
+  const handleDeleteSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      setPasswordError(null);
+      setBlockedRoomIds(null);
+
+      if (password.length === 0) {
+        setPasswordError('Password is required to confirm account deletion.');
+        return;
+      }
+
+      try {
+        const result = await deleteAccount({ variables: { input: { password } } });
+        const data = result.data?.deleteAccount;
+
+        if (data?.success) {
+          // Success: clear ALL session state and redirect to login
+          clearAllSessionState();
+          logout();
+          navigate('/login', { replace: true });
+        } else if (data?.blockedByRoomIds && data.blockedByRoomIds.length > 0) {
+          // Blocked: display the list of room IDs that must be transferred
+          setBlockedRoomIds(data.blockedByRoomIds);
+        }
+      } catch {
+        // Mutation error is handled via useMutation's error state
+        // Do NOT clear session on error
+      }
+    },
+    [password, deleteAccount, logout, navigate],
+  );
+
+  return (
+    <div className="mt-8 pt-8 border-t border-red-200 dark:border-red-800">
+      <h2 className="text-lg font-semibold text-red-700 dark:text-red-400 mb-2">
+        Delete Account
+      </h2>
+      <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+        This action is permanent and cannot be undone. All your data will be deleted.
+      </p>
+
+      {!showConfirmation ? (
+        <button
+          type="button"
+          onClick={() => setShowConfirmation(true)}
+          className="px-4 py-2 text-sm font-medium text-red-700 bg-red-100 hover:bg-red-200 dark:text-red-300 dark:bg-red-900 dark:hover:bg-red-800 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
+        >
+          Delete My Account
+        </button>
+      ) : (
+        <form onSubmit={handleDeleteSubmit} noValidate className="space-y-4">
+          <div>
+            <label
+              htmlFor="delete-account-password"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            >
+              Confirm your password to delete your account
+            </label>
+            <input
+              id="delete-account-password"
+              type="password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setPasswordError(null);
+                setBlockedRoomIds(null);
+              }}
+              placeholder="Enter your current password"
+              className={`w-full px-3 py-2 border rounded-md text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500 ${
+                passwordError
+                  ? 'border-red-500 dark:border-red-400'
+                  : 'border-gray-300 dark:border-gray-600'
+              }`}
+              aria-invalid={!!passwordError}
+              aria-describedby={passwordError ? 'delete-pw-error' : undefined}
+              disabled={deleting}
+              autoComplete="current-password"
+            />
+            {passwordError && (
+              <p id="delete-pw-error" className="mt-1 text-sm text-red-600 dark:text-red-400" role="alert">
+                {passwordError}
+              </p>
+            )}
+          </div>
+
+          {/* Blocked by rooms error */}
+          {blockedRoomIds && blockedRoomIds.length > 0 && (
+            <div className="p-3 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 rounded-md" role="alert">
+              <p className="text-sm font-medium text-amber-800 dark:text-amber-200 mb-2">
+                You must transfer ownership of the following rooms before deleting your account:
+              </p>
+              <ul className="list-disc list-inside space-y-1">
+                {blockedRoomIds.map((roomId) => {
+                  const roomName = getRoomNameFromCache(apolloClient, roomId);
+                  return (
+                    <li key={roomId} className="text-sm text-amber-700 dark:text-amber-300">
+                      <span className="font-medium">{roomName ?? roomId}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {/* Mutation error (non-blocked) */}
+          {deleteMutationError && (
+            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+              {deleteMutationError.message}
+            </p>
+          )}
+
+          <div className="flex gap-3">
+            <button
+              type="submit"
+              disabled={deleting}
+              className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:bg-red-400 disabled:cursor-not-allowed rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
+            >
+              {deleting ? 'Deleting...' : 'Permanently Delete Account'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowConfirmation(false);
+                setPassword('');
+                setPasswordError(null);
+                setBlockedRoomIds(null);
+              }}
+              disabled={deleting}
+              className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 dark:text-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-gray-500"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

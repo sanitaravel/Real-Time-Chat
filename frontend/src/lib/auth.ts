@@ -27,6 +27,14 @@ export function clearToken(): void {
 }
 
 /**
+ * Clears the JWT and ALL session state from sessionStorage.
+ * Used during account deletion to ensure a complete cleanup.
+ */
+export function clearAllSessionState(): void {
+  sessionStorage.clear();
+}
+
+/**
  * Decodes the payload of a JWT token without verifying the signature.
  * Returns null if the token is malformed.
  * @param token - The JWT string to decode

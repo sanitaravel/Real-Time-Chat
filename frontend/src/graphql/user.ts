@@ -140,3 +140,35 @@ export interface ChangePasswordVariables {
 export interface ChangePasswordData {
   readonly changePassword: boolean;
 }
+
+/**
+ * Mutation to delete the authenticated user's account.
+ * Returns a DeleteAccountResult indicating success or blocked status.
+ * If blocked, includes the list of room IDs that must have ownership transferred.
+ */
+export const DELETE_ACCOUNT_MUTATION = gql`
+  mutation DeleteAccount($input: DeleteAccountInput!) {
+    deleteAccount(input: $input) {
+      success
+      blockedByRoomIds
+    }
+  }
+`;
+
+/** Result shape for the DeleteAccount mutation */
+export interface DeleteAccountResult {
+  readonly success: boolean;
+  readonly blockedByRoomIds: string[] | null;
+}
+
+/** Variables for the DeleteAccount mutation */
+export interface DeleteAccountVariables {
+  readonly input: {
+    readonly password: string;
+  };
+}
+
+/** Response shape for the DeleteAccount mutation */
+export interface DeleteAccountData {
+  readonly deleteAccount: DeleteAccountResult;
+}

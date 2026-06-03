@@ -13,6 +13,9 @@ import { getToken, decodeTokenPayload } from '../lib/auth';
 /** Number of messages to load on room select */
 const MESSAGE_LOAD_LIMIT = 50;
 
+/** Tombstone sentinel UUID used for deleted users */
+const TOMBSTONE_SENTINEL_UUID = '00000000-0000-0000-0000-000000000000';
+
 /**
  * Props for the MessagePane component.
  */
@@ -144,7 +147,7 @@ export function MessagePane({ roomId, subscribe }: MessagePaneProps) {
               >
                 {!isOwn && (
                   <p className="text-xs font-semibold text-blue-600 dark:text-blue-400 mb-0.5">
-                    {message.senderName}
+                    {message.senderId === TOMBSTONE_SENTINEL_UUID ? 'Deleted user' : message.senderName}
                   </p>
                 )}
                 <p className="text-sm break-words whitespace-pre-wrap">{message.text}</p>
