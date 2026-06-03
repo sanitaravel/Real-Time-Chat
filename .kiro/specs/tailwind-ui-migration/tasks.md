@@ -6,13 +6,13 @@ Migrate the frontend from unstyled BEM-class markup to Tailwind CSS v4 utility c
 
 ## Tasks
 
-- [ ] 1. Install Tailwind CSS and configure build pipeline
-  - [ ] 1.1 Add Tailwind CSS dependencies and configure Vite plugin
+- [x] 1. Install Tailwind CSS and configure build pipeline
+  - [x] 1.1 Add Tailwind CSS dependencies and configure Vite plugin
     - Install `tailwindcss` (4.1.8) and `@tailwindcss/vite` (4.1.8) as exact-version dev dependencies
     - Register `@tailwindcss/vite` plugin in `frontend/vite.config.ts` alongside the existing `react()` plugin
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-  - [ ] 1.2 Create CSS entry point and wire it into the application
+  - [x] 1.2 Create CSS entry point and wire it into the application
     - Create `frontend/src/index.css` containing `@import "tailwindcss"`
     - Add `import './index.css'` as the first import in `frontend/src/main.tsx`
     - Remove any other global CSS files in `frontend/src/` that could conflict

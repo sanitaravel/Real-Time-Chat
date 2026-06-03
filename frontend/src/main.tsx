@@ -1,5 +1,6 @@
 // AI-generated: Application entry point with Apollo and Auth providers
 
+import './index.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ApolloProvider } from '@apollo/client';
