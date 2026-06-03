@@ -412,13 +412,13 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
 
   - Ensure the Frontend builds without errors and all component tests pass, ask the user if questions arise.
 
-- [ ] 26. Write end-to-end test
+- [x] 26. Write end-to-end test
 
-  - [ ]* 26.1 Write E2E test: two-user real-time delivery flow
+  - [x]* 26.1 Write E2E test: two-user real-time delivery flow
     - Create two users, create a room, invite the second user, send a message as the first user, assert the second user receives the identical message via subscription within 2 seconds
     - Use `testcontainers` or a Docker Compose test profile with real PostgreSQL and Redis
     - _Requirements: 11.3_
-  - [ ]* 26.2 Write E2E test: subscription reconnection
+  - [x]* 26.2 Write E2E test: subscription reconnection
     - Drop the WebSocket connection, reconnect, assert messages sent during the disconnect gap are retrievable via history query and not re-delivered via subscription
     - _Requirements: 9.10_
 
