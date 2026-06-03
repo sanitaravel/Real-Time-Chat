@@ -59,7 +59,7 @@ const wsLink = new GraphQLWsLink(
     url: CHAT_SERVICE_WS_URL,
     connectionParams: () => {
       const token = getToken();
-      return token ? { authorization: `Bearer ${token}` } : {};
+      return token ? { token } : {};
     },
   }),
 );
