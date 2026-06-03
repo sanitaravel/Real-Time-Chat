@@ -38,7 +38,7 @@ Migrate the frontend from unstyled BEM-class markup to Tailwind CSS v4 utility c
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 9.1, 9.3, 10.3, 11.1, 11.2, 12.2_
 
 - [ ] 3. Style chat page layout and components
-  - [ ] 3.1 Style ChatPage two-column layout
+  - [x] 3.1 Style ChatPage two-column layout
     - Replace all BEM class names in `frontend/src/pages/ChatPage.tsx` with Tailwind utility classes
     - Apply full-height viewport layout (`h-screen`, flex container)
     - Create two-column layout with sidebar (`w-full md:w-64`) and main area (`flex-1`)

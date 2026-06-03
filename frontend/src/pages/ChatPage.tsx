@@ -42,25 +42,25 @@ export function ChatPage() {
   }, []);
 
   return (
-    <div className="chat-page">
+    <div className="flex flex-col h-screen bg-white dark:bg-gray-900">
       {hasError && errorMessage && (
         <SubscriptionErrorBanner message={errorMessage} />
       )}
-      <div className="chat-page__layout">
-        <aside className="chat-page__sidebar">
-          <h2 className="chat-page__sidebar-title">Rooms</h2>
+      <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
+        <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-gray-200 dark:border-gray-700 flex flex-col bg-gray-50 dark:bg-gray-800">
+          <h2 className="p-4 text-lg font-semibold text-gray-900 dark:text-gray-100">Rooms</h2>
           <RoomList
             selectedRoomId={selectedRoom?.id ?? null}
             onRoomSelect={handleRoomSelect}
           />
         </aside>
-        <main className="chat-page__main">
+        <main className="flex-1 flex flex-col overflow-hidden">
           {selectedRoom ? (
             <>
-              <header className="chat-page__header">
-                <h1 className="chat-page__room-name">{selectedRoom.name}</h1>
+              <header className="p-4 border-b border-gray-200 dark:border-gray-700">
+                <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{selectedRoom.name}</h1>
                 {selectedRoom.description && (
-                  <p className="chat-page__room-description">
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
                     {selectedRoom.description}
                   </p>
                 )}
@@ -71,7 +71,7 @@ export function ChatPage() {
               />
             </>
           ) : (
-            <div className="chat-page__placeholder">
+            <div className="flex-1 flex items-center justify-center text-gray-400 dark:text-gray-500">
               <p>Select a room to start chatting</p>
             </div>
           )}
