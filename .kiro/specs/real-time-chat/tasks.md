@@ -382,7 +382,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Registration form: submit to `register` mutation; display inline validation errors
     - Login form: on success store JWT and redirect only after full success; on failure display error inline without clearing username field
     - _Requirements: 9.1, 9.2, 9.3_
-  - [ ] 24.3 Implement `SubscriptionManager` and chat layout
+  - [x] 24.3 Implement `SubscriptionManager` and chat layout
     - On login success, open a single `messageReceived` subscription covering all rooms; display error indicator if subscription fails to open
     - Implement `RoomList` displaying rooms the authenticated user is a member of
     - On room select, load the 50 most recent messages via `messageHistory` query (no additional subscription)

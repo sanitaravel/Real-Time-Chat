@@ -54,6 +54,29 @@ export class RoomsService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
+  // AI-generated: getRoomsForUser method to list rooms the user is a member of
+  /**
+   * Returns all chat rooms a user is a member of.
+   *
+   * Queries room_memberships joined with chat_rooms to retrieve the full
+   * room data for all rooms where the user has an active membership.
+   *
+   * @param userId - UUID of the user.
+   * @returns Array of ChatRoomEntity objects the user belongs to.
+   *
+   * Requirements: 9.4
+   */
+  async getRoomsForUser(userId: string): Promise<ChatRoomEntity[]> {
+    const memberships = await this.dataSource
+      .getRepository(RoomMembershipEntity)
+      .find({
+        where: { userId },
+        relations: ['room'],
+      });
+
+    return memberships.map((m) => m.room);
+  }
+
   /**
    * Creates a new chat room atomically.
    *

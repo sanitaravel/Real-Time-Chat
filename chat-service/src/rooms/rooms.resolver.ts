@@ -1,6 +1,6 @@
 // AI-generated: RoomsResolver implementing createRoom, inviteUser, updateRoom, and grantAdmin GraphQL mutations
 import { UseGuards } from '@nestjs/common';
-import { Resolver, Mutation, Args } from '@nestjs/graphql';
+import { Resolver, Mutation, Query, Args } from '@nestjs/graphql';
 import { JwtPayload } from '@real-time-chat/shared';
 
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard';
@@ -19,13 +19,30 @@ import { RoomMembership } from './models/room-membership.model';
 import { RoomsService } from './rooms.service';
 
 /**
- * RoomsResolver exposes GraphQL mutations for chat room management.
+ * RoomsResolver exposes GraphQL queries and mutations for chat room management.
  *
- * Requirements: 4.1, 4.2, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.21, 4.22
+ * Requirements: 4.1, 4.2, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.21, 4.22, 9.4
  */
 @Resolver(() => ChatRoom)
 export class RoomsResolver {
   constructor(private readonly roomsService: RoomsService) {}
+
+  // AI-generated: myRooms query returning rooms the authenticated user is a member of
+  /**
+   * Returns all chat rooms the authenticated user is a member of.
+   *
+   * @param user - The authenticated user extracted from the JWT.
+   * @returns List of ChatRoom objects the user belongs to.
+   *
+   * Requirements: 9.4
+   */
+  @Query(() => [ChatRoom], {
+    description: 'List all chat rooms the authenticated user is a member of.',
+  })
+  @UseGuards(JwtAuthGuard)
+  async myRooms(@CurrentUser() user: JwtPayload): Promise<ChatRoom[]> {
+    return this.roomsService.getRoomsForUser(user.sub);
+  }
 
   /**
    * Creates a new chat room and makes the authenticated user the owner and
