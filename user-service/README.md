@@ -1,98 +1,66 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# User Service
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS/GraphQL service responsible for user account lifecycle: registration, authentication (JWT issuance), profile management, password reset/change, and account deletion.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Modules
 
-## Description
+| Module           | Responsibility                                                        |
+| ---------------- | --------------------------------------------------------------------- |
+| `AuthModule`     | JWT strategy (HS256), `JwtAuthGuard`, Redis-backed token denylist     |
+| `UsersModule`    | Registration, login, profile queries, profile updates (bio + avatar)  |
+| `PasswordModule` | Password reset (token generation, confirmation) and authenticated change |
+| `EmailModule`    | SMTP delivery via Nodemailer (password-reset emails)                  |
+| `FileModule`     | Avatar upload validation (JPEG/PNG/GIF ≤ 5 MB), local file storage   |
+| `ConfigModule`   | Environment variable validation with Joi schema                       |
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Environment Variables
 
-## Project setup
+Copy `.env.example` to `.env` and fill in values:
 
-```bash
-$ npm install
-```
+| Variable                    | Description                                                  |
+| --------------------------- | ------------------------------------------------------------ |
+| `DATABASE_URL`              | PostgreSQL connection string for the user_service database    |
+| `JWT_SECRET`                | HS256 signing secret (≥ 32 chars). Shared with Chat Service. |
+| `PORT`                      | HTTP listen port (default: 4001)                             |
+| `REDIS_URL`                 | Redis connection for denylist and rate limiting               |
+| `SMTP_HOST`                 | SMTP server hostname                                         |
+| `SMTP_PORT`                 | SMTP server port                                             |
+| `SMTP_USER`                 | SMTP username (optional for local dev)                       |
+| `SMTP_PASS`                 | SMTP password (optional for local dev)                       |
+| `SMTP_FROM`                 | Sender address for outgoing emails                           |
+| `FILE_STORAGE_PATH`         | Local directory for avatar uploads                           |
+| `FILE_STORAGE_BASE_URL`     | Public base URL to resolve uploaded files                    |
+| `CHAT_SERVICE_DATABASE_URL` | Chat Service DB URL (for ownership gating on account deletion) |
 
-## Compile and run the project
-
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
-```
-
-## Run tests
+## Scripts
 
 ```bash
-# unit tests
-$ npm run test
+npm run start:dev    # Development mode with hot reload
+npm run build        # Compile TypeScript
+npm run start:prod   # Run compiled output
 
-# e2e tests
-$ npm run test:e2e
+npm test             # Unit + property-based tests
+npm run test:e2e     # Integration tests (requires Docker for testcontainers)
+npm run test:cov     # Coverage report
 
-# test coverage
-$ npm run test:cov
+npm run lint         # ESLint
+npm run format       # Prettier
+
+npm run migration:generate -- src/migrations/MigrationName  # Generate a migration
+npm run migration:run                                        # Apply pending migrations
+npm run migration:revert                                     # Revert last migration
 ```
 
-## Deployment
+## Database Migrations
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+Migrations are generated via the TypeORM CLI against a live PostgreSQL instance. See the root-level `database.md` steering guide for the full procedure. Never write migration files by hand.
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## GraphQL API
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+Code-first schema. Key operations:
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+**Mutations:** `register`, `login`, `updateProfile`, `requestPasswordReset`, `confirmPasswordReset`, `changePassword`, `deleteAccount`
 
-## Resources
+**Queries:** `userById`, `userByUsername`
 
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+All queries/mutations (except `register` and `login`) require a valid JWT in the `Authorization` header.

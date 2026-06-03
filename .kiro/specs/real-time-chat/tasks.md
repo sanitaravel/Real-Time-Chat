@@ -434,9 +434,9 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Multi-stage builds; production images contain only compiled output and runtime dependencies
     - _Requirements: 10.2_
 
-- [ ] 28. Write README
+- [x] 28. Write README
 
-  - [ ] 28.1 Write `README.md` with setup instructions, architecture description, testing guide, and trade-offs
+  - [x] 28.1 Write `README.md` with setup instructions, architecture description, testing guide, and trade-offs
     - Step-by-step startup instructions: prerequisites (Docker, Docker Compose), `docker-compose up`, verification at `http://localhost:3000`
     - Architecture section: roles of each service, how Redis enables multi-instance fan-out, how `SELECT … FOR UPDATE` on `room_sequences` guarantees sequence number ordering
     - Testing section: exact command to run the test suite; description of a passing result

@@ -1,73 +1,62 @@
-# React + TypeScript + Vite
+# Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React SPA built with Vite, Apollo Client, and Tailwind CSS. Communicates with User Service and Chat Service via GraphQL over HTTP and WebSocket.
 
-Currently, two official plugins are available:
+## Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Concern        | Library                      |
+| -------------- | ---------------------------- |
+| UI framework   | React 19                     |
+| Build tool     | Vite 6                       |
+| GraphQL client | Apollo Client 3              |
+| WebSocket      | graphql-ws 6                 |
+| Routing        | react-router-dom 7           |
+| Styling        | Tailwind CSS 4               |
+| Language       | TypeScript 5.9 (strict mode) |
 
-## React Compiler
+## Key Components
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Component             | Responsibility                                                              |
+| --------------------- | --------------------------------------------------------------------------- |
+| `AuthProvider`        | JWT storage in `sessionStorage`, expiry check, redirect guard               |
+| `SubscriptionManager` | Opens a single `messageReceived` subscription at login covering all rooms   |
+| `RoomList`            | Displays rooms the user is a member of                                      |
+| `MessagePane`         | Loads 50 most recent messages on room select; appends live messages in order |
+| `SendBar`             | Disabled during in-flight mutation; inline error display                     |
+| `InviteDialog`        | Username/ID lookup + invite mutation                                        |
+| `CreateRoomDialog`    | Room name input + createRoom mutation                                       |
+| `ProfilePage`         | Bio and avatar update form                                                  |
 
-## Expanding the ESLint configuration
+## Scripts
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run dev       # Start Vite dev server (hot reload)
+npm run build     # TypeScript check + production build
+npm run preview   # Preview production build locally
+npm run lint      # ESLint
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Project Structure
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
 ```
+src/
+├── components/   # Reusable UI components
+├── graphql/      # GraphQL queries, mutations, subscriptions
+├── hooks/        # Custom React hooks
+├── lib/          # Apollo Client setup, utilities
+├── pages/        # Route-level page components
+├── providers/    # Context providers (Auth, Subscription)
+├── App.tsx       # Root component with routing
+└── main.tsx      # Entry point
+```
+
+## Authentication
+
+The JWT is stored exclusively in `sessionStorage`. Apollo Client attaches it as a `Bearer` token in the `Authorization` header via an auth link. If the token is absent or expired, the app redirects to the login page before rendering any authenticated view.
+
+## Production Build
+
+The Dockerfile produces a multi-stage build:
+
+1. `node:22-alpine` — installs deps, runs `npm run build`
+2. `nginx:alpine` — serves the static output with `nginx.conf` that reverse-proxies `/api/user` to User Service and `/api/chat` to Chat Service.
