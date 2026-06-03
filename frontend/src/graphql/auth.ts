@@ -7,8 +7,8 @@ import { gql } from '@apollo/client';
  * Returns an AuthPayload containing the JWT token and user data.
  */
 export const REGISTER_MUTATION = gql`
-  mutation Register($username: String!, $password: String!, $email: String) {
-    register(username: $username, password: $password, email: $email) {
+  mutation Register($input: RegisterInput!) {
+    register(input: $input) {
       token
       user {
         id
@@ -23,8 +23,8 @@ export const REGISTER_MUTATION = gql`
  * Returns an AuthPayload containing the JWT token and user data.
  */
 export const LOGIN_MUTATION = gql`
-  mutation Login($username: String!, $password: String!) {
-    login(username: $username, password: $password) {
+  mutation Login($input: LoginInput!) {
+    login(input: $input) {
       token
       user {
         id
@@ -48,15 +48,19 @@ export interface AuthPayload {
 
 /** Variables for the Register mutation */
 export interface RegisterVariables {
-  readonly username: string;
-  readonly password: string;
-  readonly email?: string;
+  readonly input: {
+    readonly username: string;
+    readonly password: string;
+    readonly email?: string;
+  };
 }
 
 /** Variables for the Login mutation */
 export interface LoginVariables {
-  readonly username: string;
-  readonly password: string;
+  readonly input: {
+    readonly username: string;
+    readonly password: string;
+  };
 }
 
 /** Response shape for the Register mutation */

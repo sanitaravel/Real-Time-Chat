@@ -415,15 +415,15 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Drop the WebSocket connection, reconnect, assert messages sent during the disconnect gap are retrievable via history query and not re-delivered via subscription
     - _Requirements: 9.10_
 
-- [ ] 27. Implement Docker Compose orchestration
+- [] 27. Implement Docker Compose orchestration
 
-  - [ ] 27.1 Write `docker-compose.yml` with all services and health checks
+  - [] 27.1 Write `docker-compose.yml` with all services and health checks
     - Define services: PostgreSQL, Redis, `user-service` (2 replicas), `chat-service` (2 replicas), `frontend`
     - Add a migration init container that runs TypeORM migrations; gate backend service startup on migration success via `depends_on: condition: service_completed_successfully`
     - Set `healthcheck` on each backend service: mark failed if not accepting traffic within 30 seconds
     - Expose Frontend on port 3000; provide default env var values sufficient to start without additional configuration
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
-  - [ ] 27.2 Write `Dockerfile` for User Service, Chat Service, and Frontend
+  - [] 27.2 Write `Dockerfile` for User Service, Chat Service, and Frontend
     - Multi-stage builds; production images contain only compiled output and runtime dependencies
     - _Requirements: 10.2_
 

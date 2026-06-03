@@ -49,9 +49,11 @@ export function RegisterPage() {
       try {
         const result = await registerMutation({
           variables: {
-            username: username.trim(),
-            password,
-            ...(email.trim() ? { email: email.trim() } : {}),
+            input: {
+              username: username.trim(),
+              password,
+              ...(email.trim() ? { email: email.trim() } : {}),
+            },
           },
         });
 

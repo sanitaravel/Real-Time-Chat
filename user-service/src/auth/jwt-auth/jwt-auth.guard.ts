@@ -4,6 +4,7 @@ import {
   ExecutionContext,
   UnauthorizedException,
 } from '@nestjs/common';
+import { GqlExecutionContext } from '@nestjs/graphql';
 import { AuthGuard } from '@nestjs/passport';
 
 /**
@@ -21,6 +22,15 @@ import { AuthGuard } from '@nestjs/passport';
  */
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
+  /**
+   * Extracts the HTTP request from a GraphQL execution context.
+   * Required for Passport to find the Authorization header in GraphQL resolvers.
+   */
+  override getRequest(context: ExecutionContext) {
+    const ctx = GqlExecutionContext.create(context);
+    return ctx.getContext().req;
+  }
+
   /**
    * Delegates to the Passport JWT strategy and maps failures to
    * a standardised `UNAUTHENTICATED` error.

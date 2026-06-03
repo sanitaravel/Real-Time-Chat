@@ -42,8 +42,10 @@ export function LoginPage() {
       try {
         const result = await loginMutation({
           variables: {
-            username: username.trim(),
-            password,
+            input: {
+              username: username.trim(),
+              password,
+            },
           },
         });
 

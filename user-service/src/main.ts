@@ -6,6 +6,12 @@ import { AppModule } from './app.module';
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
 
+  // Enable CORS for frontend development
+  app.enableCors({
+    origin: true,
+    credentials: true,
+  });
+
   // Global validation pipe — strips unknown fields and rejects non-whitelisted properties
   app.useGlobalPipes(
     new ValidationPipe({
