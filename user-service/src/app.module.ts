@@ -52,8 +52,8 @@ import { UsersModule } from './users/users.module';
         // Optional SMTP / Email configuration (defaults allow startup without email)
         SMTP_HOST: Joi.string().default('localhost'),
         SMTP_PORT: Joi.number().default(587),
-        SMTP_USER: Joi.string().default(''),
-        SMTP_PASS: Joi.string().default(''),
+        SMTP_USER: Joi.string().allow('').default(''),
+        SMTP_PASS: Joi.string().allow('').default(''),
         SMTP_FROM: Joi.string().default('no-reply@chat.local'),
         FRONTEND_URL: Joi.string().default('http://localhost:3000'),
       }),

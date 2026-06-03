@@ -72,3 +72,44 @@ export interface RegisterData {
 export interface LoginData {
   readonly login: AuthPayload;
 }
+
+/**
+ * Mutation to request a password reset email.
+ * Always returns true regardless of whether the email is registered (no user enumeration).
+ */
+export const REQUEST_PASSWORD_RESET_MUTATION = gql`
+  mutation RequestPasswordReset($email: String!) {
+    requestPasswordReset(email: $email)
+  }
+`;
+
+/**
+ * Mutation to confirm a password reset using a token and new password.
+ * Returns true on successful password update.
+ */
+export const CONFIRM_PASSWORD_RESET_MUTATION = gql`
+  mutation ConfirmPasswordReset($token: String!, $newPassword: String!) {
+    confirmPasswordReset(token: $token, newPassword: $newPassword)
+  }
+`;
+
+/** Variables for the RequestPasswordReset mutation */
+export interface RequestPasswordResetVariables {
+  readonly email: string;
+}
+
+/** Response shape for the RequestPasswordReset mutation */
+export interface RequestPasswordResetData {
+  readonly requestPasswordReset: boolean;
+}
+
+/** Variables for the ConfirmPasswordReset mutation */
+export interface ConfirmPasswordResetVariables {
+  readonly token: string;
+  readonly newPassword: string;
+}
+
+/** Response shape for the ConfirmPasswordReset mutation */
+export interface ConfirmPasswordResetData {
+  readonly confirmPasswordReset: boolean;
+}

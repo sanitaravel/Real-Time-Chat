@@ -37,6 +37,8 @@ export class EmailService {
             pass,
           }
         : undefined,
+      // AI-generated: Skip STARTTLS when no credentials are configured (e.g., MailHog in dev)
+      ...(user ? {} : { ignoreTLS: true }),
     });
   }
 
