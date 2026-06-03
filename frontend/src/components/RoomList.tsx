@@ -26,16 +26,16 @@ export function RoomList({ selectedRoomId, onRoomSelect }: RoomListProps) {
 
   if (loading && !data) {
     return (
-      <nav className="room-list" aria-label="Chat rooms">
-        <p className="room-list__loading">Loading rooms...</p>
+      <nav className="flex flex-col flex-1 overflow-hidden" aria-label="Chat rooms">
+        <p className="text-sm text-gray-400 dark:text-gray-500 text-center p-4">Loading rooms...</p>
       </nav>
     );
   }
 
   if (error) {
     return (
-      <nav className="room-list" aria-label="Chat rooms">
-        <p className="room-list__error" role="alert">
+      <nav className="flex flex-col flex-1 overflow-hidden" aria-label="Chat rooms">
+        <p className="text-sm text-red-600 dark:text-red-400 p-4" role="alert">
           Failed to load rooms: {error.message}
         </p>
       </nav>
@@ -46,8 +46,8 @@ export function RoomList({ selectedRoomId, onRoomSelect }: RoomListProps) {
 
   if (rooms.length === 0) {
     return (
-      <nav className="room-list" aria-label="Chat rooms">
-        <p className="room-list__empty">
+      <nav className="flex flex-col flex-1 overflow-hidden" aria-label="Chat rooms">
+        <p className="text-sm text-gray-400 dark:text-gray-500 text-center p-4">
           No rooms yet. Create or join a room to get started.
         </p>
       </nav>
@@ -55,21 +55,23 @@ export function RoomList({ selectedRoomId, onRoomSelect }: RoomListProps) {
   }
 
   return (
-    <nav className="room-list" aria-label="Chat rooms">
-      <ul className="room-list__items">
+    <nav className="flex flex-col flex-1 overflow-hidden" aria-label="Chat rooms">
+      <ul className="flex-1 overflow-y-auto">
         {rooms.map((room) => (
-          <li key={room.id} className="room-list__item">
+          <li key={room.id}>
             <button
-              className={`room-list__button ${
-                selectedRoomId === room.id ? 'room-list__button--active' : ''
+              className={`w-full text-left px-3 py-2 rounded-md min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                selectedRoomId === room.id
+                  ? 'bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-100 hover:bg-blue-100 dark:hover:bg-blue-900'
+                  : 'hover:bg-gray-200 dark:hover:bg-gray-700'
               }`}
               onClick={() => onRoomSelect(room)}
               aria-current={selectedRoomId === room.id ? 'true' : undefined}
               type="button"
             >
-              <span className="room-list__name">{room.name}</span>
+              <span className="block font-medium text-gray-900 dark:text-gray-100">{room.name}</span>
               {room.description && (
-                <span className="room-list__description">{room.description}</span>
+                <span className="block text-xs text-gray-500 dark:text-gray-400">{room.description}</span>
               )}
             </button>
           </li>

@@ -15,11 +15,11 @@ interface SubscriptionErrorBannerProps {
  */
 export function SubscriptionErrorBanner({ message }: SubscriptionErrorBannerProps) {
   return (
-    <div className="subscription-error" role="alert" aria-live="assertive">
-      <span className="subscription-error__icon" aria-hidden="true">
+    <div className="w-full px-4 py-3 bg-amber-100 dark:bg-amber-900 flex items-center gap-2" role="alert" aria-live="assertive">
+      <span aria-hidden="true">
         ⚠️
       </span>
-      <span className="subscription-error__text">
+      <span className="text-amber-900 dark:text-amber-100 text-sm font-medium">
         Real-time connection failed: {message}
       </span>
     </div>

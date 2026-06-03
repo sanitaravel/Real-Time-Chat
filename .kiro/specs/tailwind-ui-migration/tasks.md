@@ -37,7 +37,7 @@ Migrate the frontend from unstyled BEM-class markup to Tailwind CSS v4 utility c
     - Preserve all existing accessibility attributes
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 9.1, 9.3, 10.3, 11.1, 11.2, 12.2_
 
-- [ ] 3. Style chat page layout and components
+- [x] 3. Style chat page layout and components
   - [x] 3.1 Style ChatPage two-column layout
     - Replace all BEM class names in `frontend/src/pages/ChatPage.tsx` with Tailwind utility classes
     - Apply full-height viewport layout (`h-screen`, flex container)
@@ -49,7 +49,7 @@ Migrate the frontend from unstyled BEM-class markup to Tailwind CSS v4 utility c
     - Preserve all semantic HTML (`<main>`, `<aside>`, `<header>`) and ARIA attributes
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 9.1, 10.1, 10.2, 11.1, 11.5, 12.2_
 
-  - [ ] 3.2 Style RoomList component
+  - [x] 3.2 Style RoomList component
     - Replace all BEM class names in `frontend/src/components/RoomList.tsx` with Tailwind utility classes
     - Style room buttons with padding, hover background, focus ring, min-h-[44px] for tap targets
     - Add active/selected state (bg-blue-100 dark:bg-blue-900) with conditional class expression
@@ -60,7 +60,7 @@ Migrate the frontend from unstyled BEM-class markup to Tailwind CSS v4 utility c
     - Preserve `aria-label="Chat rooms"`, `aria-current="true"`, `role="alert"` attributes
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 9.1, 9.3, 10.4, 11.1, 11.4, 12.2_
 
-  - [ ] 3.3 Style MessageList component
+  - [x] 3.3 Style MessageList component
     - Replace all BEM class names in `frontend/src/components/MessageList.tsx` with Tailwind utility classes
     - Style scrollable container (flex-1, overflow-y-auto, p-4)
     - Style message items (mb-2, sender font-semibold, text normal weight, timestamp text-xs muted)
@@ -69,7 +69,7 @@ Migrate the frontend from unstyled BEM-class markup to Tailwind CSS v4 utility c
     - Preserve `role="log"`, `aria-label="Messages"`, `<time>` with `dateTime`, `<ul>`/`<li>` structure
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 9.1, 11.1, 11.5, 12.2_
 
-  - [ ] 3.4 Style SubscriptionErrorBanner component
+  - [x] 3.4 Style SubscriptionErrorBanner component
     - Replace all BEM class names in `frontend/src/components/SubscriptionErrorBanner.tsx` with Tailwind utility classes
     - Apply full-width amber banner (bg-amber-100 dark:bg-amber-900, px-4 py-3, flex, gap-2)
     - Style text (text-amber-900 dark:text-amber-100, text-sm, font-medium)

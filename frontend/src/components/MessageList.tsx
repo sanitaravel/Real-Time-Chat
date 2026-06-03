@@ -58,16 +58,16 @@ export function MessageList({ roomId, liveMessages }: MessageListProps) {
 
   if (loading && historyMessages.length === 0) {
     return (
-      <div className="message-list" role="log" aria-label="Messages">
-        <p className="message-list__loading">Loading messages...</p>
+      <div className="flex-1 flex items-center justify-center overflow-y-auto p-4" role="log" aria-label="Messages">
+        <p className="text-gray-400 dark:text-gray-500">Loading messages...</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="message-list" role="log" aria-label="Messages">
-        <p className="message-list__error" role="alert">
+      <div className="flex-1 overflow-y-auto p-4" role="log" aria-label="Messages">
+        <p className="text-red-600 dark:text-red-400" role="alert">
           Failed to load messages: {error.message}
         </p>
       </div>
@@ -76,8 +76,8 @@ export function MessageList({ roomId, liveMessages }: MessageListProps) {
 
   if (allMessages.length === 0) {
     return (
-      <div className="message-list" role="log" aria-label="Messages">
-        <p className="message-list__empty">
+      <div className="flex-1 flex items-center justify-center overflow-y-auto p-4" role="log" aria-label="Messages">
+        <p className="text-gray-400 dark:text-gray-500">
           No messages yet. Send the first message!
         </p>
       </div>
@@ -85,13 +85,13 @@ export function MessageList({ roomId, liveMessages }: MessageListProps) {
   }
 
   return (
-    <div className="message-list" role="log" aria-label="Messages">
-      <ul className="message-list__items">
+    <div className="flex-1 overflow-y-auto p-4" role="log" aria-label="Messages">
+      <ul>
         {allMessages.map((message) => (
-          <li key={message.id} className="message-list__item">
-            <span className="message-list__sender">{message.senderId}</span>
-            <span className="message-list__text">{message.text}</span>
-            <time className="message-list__time" dateTime={message.createdAt}>
+          <li key={message.id} className="mb-2">
+            <span className="font-semibold text-gray-900 dark:text-gray-100 mr-2">{message.senderId}</span>
+            <span className="text-gray-800 dark:text-gray-200">{message.text}</span>
+            <time className="text-xs text-gray-400 dark:text-gray-500 ml-2" dateTime={message.createdAt}>
               {formatTime(message.createdAt)}
             </time>
           </li>
