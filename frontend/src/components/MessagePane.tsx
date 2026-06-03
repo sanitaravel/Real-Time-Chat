@@ -1,6 +1,6 @@
-// AI-generated: MessagePane component that displays messages and appends live subscription messages in sequence order
+// AI-generated: MessagePane component with Telegram-style chat bubbles
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLazyQuery } from '@apollo/client';
 import {
   MESSAGE_HISTORY_QUERY,
@@ -8,6 +8,7 @@ import {
   type MessageHistoryData,
   type MessageHistoryVariables,
 } from '../graphql/chat';
+import { getToken, decodeTokenPayload } from '../lib/auth';
 
 /** Number of messages to load on room select */
 const MESSAGE_LOAD_LIMIT = 50;
@@ -33,6 +34,14 @@ export function MessagePane({ roomId, subscribe }: MessagePaneProps) {
   const [historyMessages, setHistoryMessages] = useState<ChatMessage[]>([]);
   const [liveMessages, setLiveMessages] = useState<ChatMessage[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Get current user ID from JWT to determine message alignment
+  const currentUserId = useMemo(() => {
+    const token = getToken();
+    if (!token) return null;
+    const payload = decodeTokenPayload(token);
+    return payload && typeof payload['sub'] === 'string' ? payload['sub'] as string : null;
+  }, []);
 
   const [loadHistory, { loading, error }] = useLazyQuery<
     MessageHistoryData,
@@ -118,21 +127,39 @@ export function MessagePane({ roomId, subscribe }: MessagePaneProps) {
 
   return (
     <div className="flex-1 overflow-y-auto p-4" role="log" aria-label="Messages">
-      <ul>
-        {allMessages.map((message) => (
-          <li key={message.id} className="mb-2">
-            <span className="font-semibold text-gray-900 dark:text-gray-100 mr-2">
-              {message.senderName}
-            </span>
-            <span className="text-gray-800 dark:text-gray-200">{message.text}</span>
-            <time
-              className="text-xs text-gray-400 dark:text-gray-500 ml-2"
-              dateTime={message.createdAt}
+      <ul className="space-y-3">
+        {allMessages.map((message) => {
+          const isOwn = message.senderId === currentUserId;
+          return (
+            <li
+              key={message.id}
+              className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}
             >
-              {formatTime(message.createdAt)}
-            </time>
-          </li>
-        ))}
+              <div
+                className={`max-w-[75%] rounded-2xl px-4 py-2 ${
+                  isOwn
+                    ? 'bg-blue-600 text-white rounded-br-sm'
+                    : 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-bl-sm'
+                }`}
+              >
+                {!isOwn && (
+                  <p className="text-xs font-semibold text-blue-600 dark:text-blue-400 mb-0.5">
+                    {message.senderName}
+                  </p>
+                )}
+                <p className="text-sm break-words whitespace-pre-wrap">{message.text}</p>
+                <time
+                  className={`block text-[10px] mt-1 text-right ${
+                    isOwn ? 'text-blue-200' : 'text-gray-400 dark:text-gray-500'
+                  }`}
+                  dateTime={message.createdAt}
+                >
+                  {formatTime(message.createdAt)}
+                </time>
+              </div>
+            </li>
+          );
+        })}
       </ul>
       <div ref={messagesEndRef} />
     </div>
