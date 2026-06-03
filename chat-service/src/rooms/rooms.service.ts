@@ -77,6 +77,38 @@ export class RoomsService {
     return memberships.map((m) => m.room);
   }
 
+  // AI-generated: getRoomMembers method to list members of a room with roles
+  /**
+   * Returns all members of a chat room with their roles.
+   * Verifies the requesting user is a member before returning results.
+   *
+   * @param callerId - UUID of the authenticated user (must be a room member).
+   * @param roomId - UUID of the room to list members for.
+   * @returns Array of RoomMembershipEntity objects.
+   */
+  async getRoomMembers(
+    callerId: string,
+    roomId: string,
+  ): Promise<RoomMembershipEntity[]> {
+    const membershipRepo = this.dataSource.getRepository(RoomMembershipEntity);
+
+    // Verify caller is a member
+    const callerMembership = await membershipRepo.findOne({
+      where: { roomId, userId: callerId },
+    });
+
+    if (!callerMembership) {
+      throw new GraphQLError('You are not a member of this room', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    return membershipRepo.find({
+      where: { roomId },
+      order: { joinedAt: 'ASC' },
+    });
+  }
+
   /**
    * Creates a new chat room atomically.
    *
@@ -107,6 +139,7 @@ export class RoomsService {
       const membership = manager.create(RoomMembershipEntity, {
         roomId: savedRoom.id,
         userId,
+        role: RoomRole.OWNER,
       });
       await manager.save(RoomMembershipEntity, membership);
 
@@ -718,5 +751,107 @@ export class RoomsService {
     });
 
     this.logger.log(`User deletion cleanup completed for userId: ${userId}`);
+  }
+
+  // AI-generated: leaveRoom method for voluntary room departure
+  /**
+   * Allows a user to leave a room voluntarily.
+   *
+   * - If the user is the owner and other members exist, ownership is auto-transferred
+   *   to the first admin (or first member if no admins), then the user is removed.
+   * - If the user is the owner and sole member, the room is deleted entirely.
+   * - Non-owners simply have their membership removed.
+   */
+  async leaveRoom(userId: string, roomId: string): Promise<boolean> {
+    const membershipRepo = this.dataSource.getRepository(RoomMembershipEntity);
+
+    const callerMembership = await membershipRepo.findOne({
+      where: { roomId, userId },
+    });
+
+    if (!callerMembership) {
+      throw new GraphQLError('You are not a member of this room', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    if (callerMembership.role === RoomRole.OWNER) {
+      // Get all other members
+      const otherMembers = await membershipRepo.find({
+        where: { roomId },
+        order: { role: 'ASC', joinedAt: 'ASC' },
+      });
+      const others = otherMembers.filter((m) => m.userId !== userId);
+
+      if (others.length === 0) {
+        // Sole member — delete the room (cascade deletes memberships, messages, etc.)
+        const roomRepo = this.dataSource.getRepository(ChatRoomEntity);
+        await roomRepo.delete({ id: roomId });
+        this.logger.log(`Room ${roomId} deleted (owner left as sole member)`);
+        return true;
+      }
+
+      // Transfer ownership: prefer first admin, then first member
+      const newOwner =
+        others.find((m) => m.role === RoomRole.ADMIN) ?? others[0];
+
+      await this.dataSource.transaction(async (manager) => {
+        // Remove the leaving user's membership FIRST (to avoid single-owner constraint violation)
+        await manager.delete(RoomMembershipEntity, { roomId, userId });
+
+        // Promote the new owner
+        await manager
+          .createQueryBuilder()
+          .update(RoomMembershipEntity)
+          .set({ role: RoomRole.OWNER })
+          .where('room_id = :roomId AND user_id = :newOwnerId', {
+            roomId,
+            newOwnerId: newOwner.userId,
+          })
+          .execute();
+
+        // Update chat_rooms.owner_id
+        await manager
+          .createQueryBuilder()
+          .update(ChatRoomEntity)
+          .set({ ownerId: newOwner.userId })
+          .where('id = :roomId', { roomId })
+          .execute();
+      });
+
+      this.logger.log(
+        `Owner ${userId} left room ${roomId}; ownership transferred to ${newOwner.userId}`,
+      );
+    } else {
+      // Non-owner: simply remove membership
+      await membershipRepo.delete({ roomId, userId });
+      this.logger.log(`User ${userId} left room ${roomId}`);
+    }
+
+    return true;
+  }
+
+  // AI-generated: deleteRoom method for permanent room deletion by owner
+  /**
+   * Permanently deletes a chat room. Only the room owner can perform this.
+   * All memberships, messages, invitations, and sequence data are cascade-deleted.
+   */
+  async deleteRoom(userId: string, roomId: string): Promise<boolean> {
+    const membershipRepo = this.dataSource.getRepository(RoomMembershipEntity);
+
+    const callerMembership = await membershipRepo.findOne({
+      where: { roomId, userId },
+    });
+
+    if (!callerMembership || callerMembership.role !== RoomRole.OWNER) {
+      throw new GraphQLError('Only the room owner can delete a room', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    const roomRepo = this.dataSource.getRepository(ChatRoomEntity);
+    await roomRepo.delete({ id: roomId });
+    this.logger.log(`Room ${roomId} permanently deleted by owner ${userId}`);
+    return true;
   }
 }

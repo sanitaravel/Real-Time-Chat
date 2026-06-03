@@ -44,6 +44,26 @@ export class RoomsResolver {
     return this.roomsService.getRoomsForUser(user.sub);
   }
 
+  // AI-generated: roomMembers query returning all members of a specific room
+  /**
+   * Returns all members of a chat room with their roles.
+   * The requesting user must be a member of the room.
+   *
+   * @param user - The authenticated user extracted from the JWT.
+   * @param roomId - UUID of the room to list members for.
+   * @returns List of RoomMembership objects.
+   */
+  @Query(() => [RoomMembership], {
+    description: 'List all members of a chat room. Caller must be a member.',
+  })
+  @UseGuards(JwtAuthGuard)
+  async roomMembers(
+    @CurrentUser() user: JwtPayload,
+    @Args('roomId', { type: () => String }) roomId: string,
+  ): Promise<RoomMembership[]> {
+    return this.roomsService.getRoomMembers(user.sub, roomId);
+  }
+
   /**
    * Creates a new chat room and makes the authenticated user the owner and
    * first member.
@@ -206,5 +226,52 @@ export class RoomsResolver {
     @Args('input') input: RemoveMemberInput,
   ): Promise<boolean> {
     return this.roomsService.removeMember(user.sub, input);
+  }
+
+  // AI-generated: leaveRoom mutation allowing a member to leave a room
+  /**
+   * Allows the authenticated user to leave a chat room.
+   *
+   * If the user is the owner:
+   * - If other members exist, ownership is auto-transferred to the first admin (or first member if no admins).
+   * - If no other members exist, the room is deleted.
+   *
+   * Non-owners simply have their membership removed.
+   *
+   * @param user - The authenticated user extracted from the JWT.
+   * @param roomId - UUID of the room to leave.
+   * @returns `true` on success.
+   */
+  @Mutation(() => Boolean, {
+    description:
+      'Leave a chat room. If the caller is the owner and other members exist, ownership is auto-transferred. If sole member, the room is deleted.',
+  })
+  @UseGuards(JwtAuthGuard)
+  async leaveRoom(
+    @CurrentUser() user: JwtPayload,
+    @Args('roomId', { type: () => String }) roomId: string,
+  ): Promise<boolean> {
+    return this.roomsService.leaveRoom(user.sub, roomId);
+  }
+
+  // AI-generated: deleteRoom mutation allowing the owner to permanently delete a room
+  /**
+   * Permanently deletes a chat room. Only the room owner may perform this action.
+   * All memberships, messages, and invitations are cascade-deleted.
+   *
+   * @param user - The authenticated user extracted from the JWT (must be the room owner).
+   * @param roomId - UUID of the room to delete.
+   * @returns `true` on success.
+   */
+  @Mutation(() => Boolean, {
+    description:
+      'Permanently delete a chat room. Only the room owner may perform this action.',
+  })
+  @UseGuards(JwtAuthGuard)
+  async deleteRoom(
+    @CurrentUser() user: JwtPayload,
+    @Args('roomId', { type: () => String }) roomId: string,
+  ): Promise<boolean> {
+    return this.roomsService.deleteRoom(user.sub, roomId);
   }
 }

@@ -391,7 +391,7 @@ Implement a Git monorepo containing two NestJS/GraphQL backend services (User Se
     - Append incoming subscription messages in sequence number order without page reload
     - Disable send button while mutation is in flight; display inline error and re-enable on failure
     - _Requirements: 9.6, 9.7_
-  - [ ] 24.5 Implement `InviteDialog` and `ProfilePage`
+  - [x] 24.5 Implement `InviteDialog` and `ProfilePage`
     - Invite dialog: username/ID lookup + `inviteUser` mutation; display not-found error inline
     - Profile page: bio and avatar update form using `updateProfile` mutation
     - _Requirements: 9.8, 3.6, 3.8_
