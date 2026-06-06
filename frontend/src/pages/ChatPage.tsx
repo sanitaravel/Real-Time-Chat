@@ -78,10 +78,10 @@ export function ChatPage() {
                     <img
                       src={selectedRoom.avatarUrl}
                       alt=""
-                      className="w-10 h-10 rounded-full object-cover flex-shrink-0"
+                      className="w-10 h-10 rounded-full object-cover shrink-0"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-600 flex items-center justify-center flex-shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-600 flex items-center justify-center shrink-0">
                       <span className="text-sm font-medium text-gray-500 dark:text-gray-300">
                         {selectedRoom.name.charAt(0).toUpperCase()}
                       </span>

@@ -139,10 +139,10 @@ function RoomItem({
             <img
               src={room.avatarUrl}
               alt=""
-              className="w-9 h-9 rounded-full object-cover flex-shrink-0"
+              className="w-9 h-9 rounded-full object-cover shrink-0"
             />
           ) : (
-            <div className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-600 flex items-center justify-center flex-shrink-0">
+            <div className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-600 flex items-center justify-center shrink-0">
               <span className="text-xs font-medium text-gray-500 dark:text-gray-300">
                 {room.name.charAt(0).toUpperCase()}
               </span>
@@ -152,7 +152,7 @@ function RoomItem({
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium text-sm text-gray-900 dark:text-gray-100 truncate">{room.name}</span>
               {lastMessage && (
-                <span className="text-[10px] text-gray-400 dark:text-gray-500 flex-shrink-0">
+                <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
                   {formatMessageTime(lastMessage.createdAt)}
                 </span>
               )}
