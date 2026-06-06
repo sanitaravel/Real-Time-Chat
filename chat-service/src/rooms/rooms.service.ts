@@ -127,17 +127,17 @@ export class RoomsService {
     userId: string,
     input: CreateRoomInput,
   ): Promise<ChatRoomEntity> {
-    return this.dataSource.transaction(async (manager) => {
+    const savedRoom = await this.dataSource.transaction(async (manager) => {
       // Step 1: Create the chat room with the requesting user as owner (Req 4.1, 4.5)
       const room = manager.create(ChatRoomEntity, {
         name: input.name,
         ownerId: userId,
       });
-      const savedRoom = await manager.save(ChatRoomEntity, room);
+      const saved = await manager.save(ChatRoomEntity, room);
 
       // Step 2: Add the creator as the first (and only initial) member (Req 4.1)
       const membership = manager.create(RoomMembershipEntity, {
-        roomId: savedRoom.id,
+        roomId: saved.id,
         userId,
         role: RoomRole.OWNER,
       });
@@ -145,13 +145,22 @@ export class RoomsService {
 
       // Step 3: Initialise the per-room sequence counter at 0 (Req 4.1)
       const sequence = manager.create(RoomSequenceEntity, {
-        roomId: savedRoom.id,
+        roomId: saved.id,
         seq: '0',
       });
       await manager.save(RoomSequenceEntity, sequence);
 
-      return savedRoom;
+      return saved;
     });
+
+    // Publish membership change so the creator's active subscription picks up the new room
+    const channel = `${REDIS_USER_MEMBERSHIPS_CHANNEL_PREFIX}:${userId}`;
+    await this.redisClient.publish(
+      channel,
+      JSON.stringify({ roomId: savedRoom.id, userId }),
+    );
+
+    return savedRoom;
   }
 
   /**
@@ -238,7 +247,7 @@ export class RoomsService {
     const channel = `${REDIS_USER_MEMBERSHIPS_CHANNEL_PREFIX}:${inviteeId}`;
     await this.redisClient.publish(
       channel,
-      JSON.stringify({ roomId, inviteeId }),
+      JSON.stringify({ roomId, userId: inviteeId }),
     );
 
     return invitation;
